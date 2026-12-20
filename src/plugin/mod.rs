@@ -71,8 +71,20 @@ impl Plugin for FluxPlugin {
         app.init_resource::<ChangeBindings>()
             .add_systems(Update, update_change_bindings);
 
-        app.add_reactive::<ReactiveMapView>()
+        app.add_reactive::<ReactiveView>()
+            .add_reactive::<ReactiveListView>()
+            .add_reactive::<ReactiveMapView>()
             .add_reactive::<ReactiveMapKey>();
+
+        // Built-in elements bind their own properties (for example a
+        // `TextButton`'s label), so every Flux UI needs them registered.
+        #[cfg(feature = "bevy_std")]
+        app.add_reactive::<Control>()
+            .add_reactive::<TextButton>()
+            .add_reactive::<ImageTextButton>()
+            .add_reactive::<ImageRect>()
+            .add_reactive::<InputField>()
+            .add_reactive::<TextLabel>();
 
         app.init_state::<DatabaseState>()
             .init_state::<SessionState>()
