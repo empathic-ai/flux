@@ -22,6 +22,8 @@ fn item(id: u32) -> Item {
 }
 fn app() -> App {
     let mut app = App::new();
+    // FluxPlugin registers its states; DefaultPlugins normally supplies this.
+    app.add_plugins(bevy::state::app::StatesPlugin);
     app.add_plugins(FluxPlugin::new(FluxConfig::new("".to_string(), None, true)));
     app.register_component_as::<dyn Reactive, Model>();
     app.insert_resource(DBConfig {

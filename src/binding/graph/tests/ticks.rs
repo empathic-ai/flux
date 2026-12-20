@@ -27,7 +27,10 @@ impl tracing::Subscriber for TickWarnings {
                 }
             }
         }
-        let mut target = Target(event.metadata().target() == "bevy_ecs::system::system");
+        // Graph systems outside a schedule clamp their own ticks and log the
+        // same warning under flux's target (see `clamp_last_run`).
+        let own = ["bevy_ecs::system::system", "flux::binding::graph::system"];
+        let mut target = Target(own.contains(&event.metadata().target()));
         event.record(&mut target);
         if target.0 && *event.metadata().level() == tracing::Level::WARN {
             self.0.fetch_add(1, Ordering::Relaxed);

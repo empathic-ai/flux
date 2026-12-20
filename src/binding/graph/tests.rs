@@ -23,6 +23,11 @@ struct Threshold(i32);
 #[derive(Component)]
 struct Score(i32);
 
+/// A path built from component and field names, as views written before typed paths bind them.
+fn named(entity: Entity, component: &str, field: &str) -> Result<BindingPath> {
+    Ok(ComponentBindingPath::new(component, Some(field))?.at(entity))
+}
+
 fn app() -> App {
     let mut app = App::new();
     app.add_plugins(BindingGraphPlugin);
@@ -570,7 +575,7 @@ fn builders_preserve_pending_sources_cascades_and_local_edits() {
             commands
                 .entity(editor)
                 .builder()
-                .bind_component_property(source, "Model", "number", "Model", "number");
+                .bind_from(named(source, "Model", "number"), ComponentBindingPath::new("Model", Some("number")));
             commands.entity(downstream).builder().bind_from(
                 Ok(path!(editor, Model.number).into_binding_expr()),
                 component_path!(Model.number),
@@ -644,7 +649,7 @@ fn list_builders_retain_row_callbacks_and_render_changed_snapshots() {
     let expression = app.world_mut().spawn_empty().id();
     app.world_mut().run_system_once(move |mut commands: Commands| {
         let row = |In(entity): In<Entity>, mut commands: Commands| { commands.entity(entity).insert(RowBuilt); };
-        commands.entity(legacy).builder().bind_list(source, "Rows", "items", row);
+        commands.entity(legacy).builder().bind_list(named(source, "Rows", "items"), row);
         commands.entity(checked).builder().bind_list_from(path!(source, Rows.items), row);
         let mut graph = BindingGraph::new();
         let node = binding_node!(graph; source(source, Rows.items) => filter::<Model>(|row| row.number > 1)).unwrap();
@@ -722,7 +727,7 @@ fn scalar_list_rows_are_readable_in_callbacks_and_refresh() {
             commands
                 .entity(owners[0])
                 .builder()
-                .bind_list(source, "Model", "items", row);
+                .bind_list(named(source, "Model", "items"), row);
             commands
                 .entity(owners[1])
                 .builder()
