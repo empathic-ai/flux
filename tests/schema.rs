@@ -1194,3 +1194,25 @@ fn schema_database_migration_preserves_snapshots_and_applies_explicit_defaults()
         db.query("IF (SELECT VALUE enabled FROM ONLY Profile:one) != NONE { THROW 'Field removal failed'; }; IF (SELECT VALUE unrelated FROM ONLY Profile:one) != 'retained' { THROW 'Unmanaged field removed'; }; IF array::len(SELECT * FROM _flux_schema_history) != 3 { THROW 'Wrong history count'; };").await.unwrap().check().unwrap();
     });
 }
+
+#[test]
+fn rename_all_schema_names_match_serde_output() {
+    #[derive(Serialize, Deserialize, Schema, Default)]
+    #[serde(rename_all = "camelCase")]
+    #[schema(name = "test.renamed")]
+    struct Renamed { created_at: String, ready_for_vote: bool, #[serde(rename = "kind")] r#type: String, plain: i64, state: Phase }
+    #[derive(Serialize, Deserialize, Schema, Default)]
+    #[serde(rename_all = "kebab-case")]
+    enum Phase { #[default] AwaitingReview, Voting, #[serde(rename = "done")] Finished }
+
+    let written = serde_json::to_value(Renamed::default()).unwrap();
+    let mut serde_names: Vec<String> = written.as_object().unwrap().keys().cloned().collect();
+    let mut schema_names: Vec<String> = Renamed::describe().fields.into_iter().map(|field| field.name).collect();
+    serde_names.sort();
+    schema_names.sort();
+    assert_eq!(schema_names, serde_names);
+    let ValueType::StringEnum { variants } = <Phase as SchemaValueType>::value_type() else { panic!("not a string enum") };
+    let serde_variants: std::collections::BTreeSet<String> = [Phase::AwaitingReview, Phase::Voting, Phase::Finished].iter()
+        .map(|phase| serde_json::to_value(phase).unwrap().as_str().unwrap().to_owned()).collect();
+    assert_eq!(variants.into_iter().collect::<std::collections::BTreeSet<_>>(), serde_variants);
+}
