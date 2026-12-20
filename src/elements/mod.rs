@@ -230,6 +230,9 @@ pub struct InputField {
     #[serde(skip)]
     pub on_unfocused: Option<SystemId>,
     pub alignment: Anchor,
+    /// Accept several lines (a text area on platforms that support one).
+    #[serde(default)]
+    pub multiline: bool,
 }
 
 impl Default for InputField {
@@ -244,6 +247,7 @@ impl Default for InputField {
             on_focused: None,
             on_unfocused: None,
             alignment: Anchor::MiddleLeft,
+            multiline: false,
         }
     }
 }

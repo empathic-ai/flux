@@ -1011,6 +1011,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
                 placeholder: placeholder.to_string(),
                 input_type: input_type,
                 alignment: Anchor::UpperLeft,
+                multiline: true,
                 ..default()
             },
             BackgroundColor(Color::WHITE),
