@@ -1,4 +1,4 @@
-use bevy::prelude::{App, Events, Update};
+use bevy::prelude::{App, Messages, Update};
 use flux::prelude::*;
 use futures_util::Stream;
 use std::{
@@ -71,8 +71,8 @@ fn ecs_relay_drains_all_queued_events_in_one_update() {
     let recipient = Id::new();
     let sender = Id::new();
     let mut app = App::new();
-    app.add_event::<PeerEvent>()
-        .add_event::<NetworkEvent>()
+    app.add_message::<PeerEvent>()
+        .add_message::<NetworkEvent>()
         .insert_resource(Session::new(recipient))
         .add_systems(Update, relay_network_events);
 
@@ -82,7 +82,7 @@ fn ecs_relay_drains_all_queued_events_in_one_update() {
     }
     app.update();
 
-    let events = app.world().resource::<Events<NetworkEvent>>();
+    let events = app.world().resource::<Messages<NetworkEvent>>();
     assert_eq!(events.get_cursor().read(events).count(), 3);
 }
 

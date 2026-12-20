@@ -3,11 +3,10 @@ use std::collections::{HashMap, HashSet};
 
 use crate::prelude::*;
 
-use bevy::ecs::error::HandleError;
 use bevy::ecs::system::{SystemParam, SystemState, command};
 use bevy::prelude::*;
 use bevy::reflect::{
-    DynamicEnum, ParsedPath, Reflect, ReflectFromPtr, ReflectMut, ReflectRef, Struct, TypeRegistry,
+    enums::DynamicEnum, ParsedPath, Reflect, ReflectFromPtr, ReflectMut, ReflectRef, structs::Struct, TypeRegistry,
     Typed,
 };
 use bevy_trait_query::All;
@@ -25,7 +24,7 @@ pub type ReactivesQuery<'w, 's> = Query<
     ),
 >;
 
-#[derive(Event, Clone)]
+#[derive(Event, Message, Clone)]
 pub struct OnChange {
     pub entity: Entity,
 }
@@ -123,7 +122,7 @@ impl<'w, 's> FluxWorld<'w, 's> {
 pub fn propogate_forms(
     mut commands: Commands,
     //type_registry: Res<AppTypeRegistry>,
-    //mut ev_reader: EventReader<SubmitEvent>,
+    //mut ev_reader: MessageReader<SubmitEvent>,
     //mut label_query: Query<(&mut Label, &AutoBindableProperty)>,
     mut set: ParamSet<(
         // 0: Query of bindable components that have recently changed
@@ -488,7 +487,7 @@ pub fn apply_value_at_target_path<'w, 's>(
             }
             // Match PathWalker: unwrap an Option before interpreting the next
             // access, especially before checking for an Id entity jump.
-            if is_option(&current_value.to_dynamic()) {
+            if is_option(&current_value.clone_value()) {
                 let ReflectMut::Enum(value) = current_value.reflect_mut() else {
                     return Err(anyhow!("Expected Option enum while walking target path"));
                 };
@@ -554,7 +553,7 @@ where
     let mut changed_reactives = HashSet::<(Entity, String)>::default();
     apply_value_with_changes(
         target_value,
-        source_value.to_dynamic(),
+        source_value.clone_value(),
         Entity::PLACEHOLDER,
         String::new(),
         &mut changed_reactives,
@@ -584,13 +583,13 @@ fn apply_value_with_changes(
         return Ok(());
     }
 
-    let mut _source_value: Box<dyn PartialReflect> = source_value.to_dynamic();
+    let mut _source_value: Box<dyn PartialReflect> = source_value.clone_value();
 
     // Resolve Option<T> <-> T mismatches BEFORE the is_dynamic conversion below, since
     // both `apply` (kind must match) and `ReflectFromReflect::from_reflect` (shape must
     // match) need the source already massaged into the target's kind.
     let (source_is_option, source_inner_value) = get_inner_if_option(&_source_value);
-    let (target_is_option, _) = get_inner_if_option(&target_value.to_dynamic());
+    let (target_is_option, _) = get_inner_if_option(&target_value.clone_value());
 
     let different_types =
         _source_value.reflect_short_type_path() != target_value.reflect_short_type_path();
@@ -670,7 +669,7 @@ fn apply_value_with_changes(
     }
 
     if target_value.is_dynamic() {
-        let _source_value = _source_value.to_dynamic();
+        let _source_value = _source_value.clone_value();
 
         if !target_value
             .reflect_partial_eq(_source_value.as_partial_reflect())
@@ -737,7 +736,7 @@ fn wrap_as_option(
     target_value: &dyn PartialReflect,
     source_value: Box<dyn PartialReflect>,
 ) -> Result<Box<dyn PartialReflect>> {
-    use bevy::reflect::{DynamicTuple, DynamicVariant};
+    use bevy::reflect::{tuple::DynamicTuple, enums::DynamicVariant};
 
     let ReflectRef::Enum(target_enum) = target_value.reflect_ref() else {
         return Err(anyhow!(
@@ -763,7 +762,7 @@ fn wrap_as_option(
 #[cfg(feature = "bevy_std")]
 pub fn process_form_on_submit(
     mut commands: Commands,
-    mut ev_reader: EventReader<SubmitEvent>,
+    mut ev_reader: MessageReader<SubmitEvent>,
     mut struct_query: Query<(Entity, All<&mut dyn Reactive>), Without<InputField>>,
     input_query: Query<(&InputField, &AutoBindableProperty), (Changed<InputField>)>,
     mut form_query: Query<(Entity, Option<&OnSubmit>)>,

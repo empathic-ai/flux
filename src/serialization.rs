@@ -36,7 +36,7 @@ pub fn encode_managed<T: Schema + Serialize + FromDynamic>(catalog: &Catalog, ev
     Ok(GraphValue { format_version: crate::schema::FORMAT_VERSION, graph, value })
 }
 
-pub fn decode_managed<T: Schema + serde::de::DeserializeOwned + bevy_reflect::Struct>(catalog: &Catalog, peer: Id, value: GraphValue) -> Result<NetworkEvent> {
+pub fn decode_managed<T: Schema + serde::de::DeserializeOwned + bevy_reflect::structs::Struct>(catalog: &Catalog, peer: Id, value: GraphValue) -> Result<NetworkEvent> {
     let target = catalog.graph_for::<T>()?;
     let value = value.decode(catalog, &target, ValueMode::Complete)?;
     Ok(NetworkEvent::new(peer, serde_json::from_value::<T>(value)?))

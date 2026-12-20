@@ -607,7 +607,7 @@ fn list_builders_retain_row_callbacks_and_render_changed_snapshots() {
     use crate::prelude::*;
     use bevy::{
         ecs::system::RunSystemOnce,
-        reflect::{DynamicStruct, List},
+        reflect::{structs::DynamicStruct, list::List},
     };
     #[derive(Component, Reflect, Clone)]
     struct Rows {

@@ -6,8 +6,10 @@ use ::serde::{
 };
 use bevy_reflect::{
     serde::{ReflectDeserializer, ReflectSerializer},
+    structs::*,
     *,
 };
+use crate::types::REFLECT_CLONE_FAILED;
 use reflect_steroids::prelude::*;
 use std::{
     collections::{BTreeMap, HashMap},
@@ -49,7 +51,7 @@ where
     //info!("Using dynamic struct deserializer.");
 
     if let ReflectRef::Struct(struct_ref) = value.reflect_ref() {
-        Ok(struct_ref.clone_dynamic())
+        Ok(struct_ref.to_dynamic_struct().expect(REFLECT_CLONE_FAILED))
     } else {
         Err(::serde::de::Error::custom("Value was not a dynamic struct"))
     }

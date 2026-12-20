@@ -2,7 +2,7 @@
 
 use bevy::{
     prelude::*,
-    reflect::{ReflectKind, VariantType},
+    reflect::{ReflectKind, enums::VariantType},
 };
 use std::{borrow::Cow, fmt};
 

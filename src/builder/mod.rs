@@ -10,7 +10,7 @@ pub use entity_builder::*;
 
 use crate::prelude::*;
 use bevy::prelude::*;
-use bevy::reflect::{DynamicList, DynamicStruct, List};
+use bevy::reflect::{list::DynamicList, structs::DynamicStruct, list::List};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 

@@ -5,9 +5,11 @@ use ::serde::{
     ser::SerializeMap,
 };
 use bevy_reflect::{
+    list::*,
     serde::{ReflectDeserializer, ReflectSerializer},
     *,
 };
+use crate::types::REFLECT_CLONE_FAILED;
 use reflect_steroids::prelude::*;
 use std::{collections::BTreeMap, fmt};
 
@@ -32,7 +34,7 @@ where
     let value = reflect_deserializer.deserialize(deserializer)?;
 
     if let ReflectRef::List(list_ref) = value.reflect_ref() {
-        Ok(list_ref.to_dynamic_list())
+        Ok(list_ref.to_dynamic_list().expect(REFLECT_CLONE_FAILED))
     } else {
         Err(::serde::de::Error::custom("Value was not a dynamic list"))
     }

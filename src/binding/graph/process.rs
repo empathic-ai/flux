@@ -1,5 +1,5 @@
 use super::*;
-use bevy::ecs::system::{Adapt, AdapterSystem, System, SystemIn};
+use bevy::ecs::system::{Adapt, AdapterSystem, RunSystemError, System, SystemIn};
 use std::marker::PhantomData;
 
 mod sealed {
@@ -104,12 +104,16 @@ where
     fn adapt(
         &mut self,
         values: BindingInputs,
-        run: impl FnOnce(SystemIn<'_, S>) -> S::Out,
-    ) -> Self::Out {
-        let Some(args) = Inputs::decode(values)? else {
-            return Ok(None);
+        run: impl FnOnce(SystemIn<'_, S>) -> Result<S::Out, RunSystemError>,
+    ) -> Result<Self::Out, RunSystemError> {
+        // Decoding and callback errors are graph diagnostics (the inner result);
+        // only a failure to run the system itself uses the outer one.
+        let args = match Inputs::decode(values) {
+            Ok(Some(args)) => args,
+            Ok(None) => return Ok(Ok(None)),
+            Err(error) => return Ok(Err(error)),
         };
-        Ok(Some(Box::new(run(args)?)))
+        Ok(run(args)?.map(|output| Some(Box::new(output) as Box<dyn PartialReflect>)))
     }
 }
 

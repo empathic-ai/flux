@@ -7,11 +7,12 @@ use bevy::{
     reflect::ReflectKind,
     utils::default,
 };
-use bevy_reflect::DynamicList;
+use bevy_reflect::list::DynamicList;
 //use bevy_cobweb_ui::prelude::*;
 //use bevy_cobweb::prelude::*;
 
 use crate::prelude::*;
+use crate::elements::Button;
 use common::prelude::*;
 use nameof::{name_of, name_of_type};
 
@@ -139,13 +140,13 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         })
     }
 
-    fn on_click_event<E: Event + std::clone::Clone>(&mut self, event: E) -> &mut Self {
+    fn on_click_event<E: Message + std::clone::Clone>(&mut self, event: E) -> &mut Self {
         self.on_click(move |In(entity), mut commands: Commands| {
             //move |command| {
             let event = event.clone();
             commands.queue(move |world: &mut World| {
                 log("Sending click event!");
-                world.send_event(event);
+                world.write_message(event);
             });
             Ok(())
         })
@@ -403,7 +404,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
     where
         S: EntitySys<SM>,
     {
-        use bevy::reflect::List;
+        use bevy::reflect::list::List;
         let owner = self.id();
         let graph = source
             .into_binding_expr()
@@ -411,7 +412,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         let create_entity_func =
             EntityFunc::new(&mut self.get_commands().commands(), create_entity_system);
         self.insert(ReactiveListView {
-            value: Vec::<()>::new().to_dynamic_list(),
+            value: Vec::<()>::new().to_dynamic_list().expect(REFLECT_CLONE_FAILED),
             create_entity_func: Some(create_entity_func),
         });
         self.get_commands().commands().bind_graph(owner, graph);
@@ -452,7 +453,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         let create_entity_func =
             EntityFunc::new(&mut self.get_commands().commands(), create_entity_system);
         self.insert(ReactiveMapView {
-            value: bevy::reflect::DynamicMap::default(),
+            value: bevy::reflect::map::DynamicMap::default(),
             create_entity_func: Some(create_entity_func),
         });
         self.get_commands().commands().bind_graph(owner, graph);
@@ -474,7 +475,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         let create_entity_func =
             EntityFunc::new(&mut self.get_commands().commands(), create_entity_system);
         self.insert(ReactiveMapView {
-            value: bevy::reflect::DynamicMap::default(),
+            value: bevy::reflect::map::DynamicMap::default(),
             create_entity_func: Some(create_entity_func),
         });
         self.get_commands().commands().bind_graph(owner, graph);
@@ -605,13 +606,13 @@ pub trait BaseBuilder<'a>: Builder<'a> {
     where
         S: EntitySys<SM>,
     {
-        use bevy::reflect::List;
+        use bevy::reflect::list::List;
         let owner = self.id();
         graph.bind(node, path!(owner, ReactiveListView.value)?)?;
         let create_entity_func =
             EntityFunc::new(&mut self.get_commands().commands(), create_entity_system);
         self.insert(ReactiveListView {
-            value: Vec::<()>::new().to_dynamic_list(),
+            value: Vec::<()>::new().to_dynamic_list().expect(REFLECT_CLONE_FAILED),
             create_entity_func: Some(create_entity_func),
         });
         self.get_commands().commands().bind_graph(owner, graph);
@@ -644,13 +645,13 @@ pub trait BaseBuilder<'a>: Builder<'a> {
     where
         S: EntitySys<SM>,
     {
-        use bevy::reflect::List;
+        use bevy::reflect::list::List;
 
         let create_entity_func =
             EntityFunc::new(&mut self.get_commands().commands(), create_entity_system);
 
         self.insert(ReactiveListView {
-            value: Vec::<()>::new().to_dynamic_list(),
+            value: Vec::<()>::new().to_dynamic_list().expect(REFLECT_CLONE_FAILED),
             create_entity_func: Some(create_entity_func),
         });
 

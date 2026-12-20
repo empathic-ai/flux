@@ -2,7 +2,7 @@
 use super::*;
 use crate::prelude::{EntitySys, IntoResult, ReactiveView};
 use bevy_trait_query::RegisterExt;
-use std::collections::HashMap;
+use std::{collections::HashMap, ops::DerefMut};
 use tracing::warn;
 
 /// UI write policy. Display-only rejects edits through the session API.
@@ -172,13 +172,14 @@ impl EditRenderer {
                     system.initialize(world);
                     initialized = true;
                 }
-                system.check_change_tick(world.read_change_tick());
-                system
-                    .validate_param(world)
+                clamp_last_run(&mut system, world.read_change_tick());
+                // `run` validates parameters and applies deferred commands itself.
+                let output = system
+                    .run(entity, world)
                     .map_err(|_| anyhow!("Row renderer parameters unavailable"))?;
-                let result = system.run(entity, world).into_entity_result();
-                system.apply_deferred(world);
-                result.map_err(|_| anyhow!("Row renderer failed"))
+                output
+                    .into_entity_result()
+                    .map_err(|_| anyhow!("Row renderer failed"))
             },
         ))))
     }
@@ -220,9 +221,10 @@ struct CollectionDriver<A: EditCollection> {
 
 /// Triggered on the row after a successful local commit. Observe this event to
 /// initiate domain-owned persistence or transport actions; no payload values are logged.
-#[derive(Event, Clone, Copy, Debug)]
+#[derive(EntityEvent, Clone, Copy, Debug)]
 pub struct EditCommitted {
     pub owner: Entity,
+    #[event_target]
     pub row: Entity,
     pub sequence: u64,
 }
@@ -353,10 +355,11 @@ impl<A: EditCollection> Driver for CollectionDriver<A> {
         self.reader.check_change_tick(world.read_change_tick());
         self.route_reader
             .check_change_tick(world.read_change_tick());
-        self.reader
-            .validate_param(world)
-            .map_err(|_| anyhow!("Edit source unavailable"))?;
-        let value = self.reader.run_readonly(vec![], world)?;
+        let value = self
+            .reader
+            .deref_mut()
+            .run_readonly(vec![], world)
+            .map_err(|_| anyhow!("Edit source unavailable"))??;
         let mut collection = value
             .as_ref()
             .and_then(|v| A::Collection::from_reflect(v.as_ref()));
@@ -520,9 +523,6 @@ impl<A: EditCollection> Driver for CollectionDriver<A> {
                             .replace(&mut next, key, session.value.clone())?;
                         self.writer.check_change_tick(world.read_change_tick());
                         self.writer
-                            .validate_param(world)
-                            .map_err(|_| EditError::WriteFailed)?;
-                        self.writer
                             .run(Some(Box::new(next.clone())), world)
                             .map_err(|_| EditError::WriteFailed)?;
                         snapshot = Some(std::sync::Arc::new(next.clone()));
@@ -608,14 +608,11 @@ impl<A: EditCollection> Driver for CollectionDriver<A> {
             world.entity_mut(self.owner).replace_children(&children);
         }
         for (row, sequence) in notifications {
-            world.commands().trigger_targets(
-                EditCommitted {
-                    owner: self.owner,
-                    row,
-                    sequence,
-                },
+            world.commands().trigger(EditCommitted {
+                owner: self.owner,
                 row,
-            );
+                sequence,
+            });
         }
         Ok(())
     }
@@ -641,17 +638,12 @@ where
                 initialized = true;
             }
 
-            system.check_change_tick(world.read_change_tick());
+            clamp_last_run(&mut system, world.read_change_tick());
 
+            // `run` validates parameters and applies deferred commands itself.
             system
-                .validate_param(world)
-                .map_err(|_| anyhow!("on_change system parameters unavailable"))?;
-
-            let result = system.run(value, world);
-
-            system.apply_deferred(world);
-
-            result
+                .run(value, world)
+                .map_err(|_| anyhow!("on_change system parameters unavailable"))?
         }))
     }
 
@@ -688,11 +680,11 @@ where
     fn update(&mut self, world: &mut World) -> Result<()> {
         self.reader.check_change_tick(world.read_change_tick());
 
-        self.reader
-            .validate_param(world)
-            .map_err(|_| anyhow!("on_change source unavailable"))?;
-
-        let reflected = self.reader.run_readonly(vec![], world)?;
+        let reflected = self
+            .reader
+            .deref_mut()
+            .run_readonly(vec![], world)
+            .map_err(|_| anyhow!("on_change source unavailable"))??;
 
         let Some(reflected) = reflected else {
             return Ok(());

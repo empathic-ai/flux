@@ -53,7 +53,7 @@ fn network_only_record_requests_do_not_require_database_readiness() {
     app.world().resource::<AuthenticatedRecordPeers>().bind(peer, owner);
     app.world_mut().spawn((DBRecord { id: owner }, PublicRecord { value: 42 }));
     let mut channel = app.world().resource::<Session>().get_peer_channel(peer);
-    app.world_mut().send_event(DbRequestEvent { db_record_id: owner, component_type: Some("PublicRecord".into()), peer_id: peer });
+    app.world_mut().write_message(DbRequestEvent { db_record_id: owner, component_type: Some("PublicRecord".into()), peer_id: peer });
     app.update();
     let response = channel.try_recv().unwrap().get_ev::<AddComponentEvent>().unwrap();
     assert_eq!(response.entity_id, Some(owner));
@@ -70,15 +70,15 @@ fn legacy_snapshots_never_authorize_client_replacements() {
     app.world_mut().resource_mut::<RecordPolicies>().set::<PublicRecord>(RecordPolicy {
         read: RecordReadAccess::Public, client_writes: true, automatic_persistence: false,
     });
-    app.world_mut().send_event(DbReceiveEvent {
+    app.world_mut().write_message(DbReceiveEvent {
         peer_id: Id::new(), db_record_id: id, component_type: "PublicRecord".into(),
-        component: PublicRecord { value: 99 }.to_dynamic_struct(),
+        component: PublicRecord { value: 99 }.to_dynamic_struct().expect(REFLECT_CLONE_FAILED),
     });
     app.update();
     assert_eq!(app.world().get::<PublicRecord>(entity).unwrap().value, 42);
-    app.world_mut().send_event(DbReceiveEvent {
+    app.world_mut().write_message(DbReceiveEvent {
         peer_id: Id::nil(), db_record_id: id, component_type: "PublicRecord".into(),
-        component: PublicRecord { value: 7 }.to_dynamic_struct(),
+        component: PublicRecord { value: 7 }.to_dynamic_struct().expect(REFLECT_CLONE_FAILED),
     });
     app.update();
     assert_eq!(app.world().get::<PublicRecord>(entity).unwrap().value, if cfg!(feature = "server") { 42 } else { 7 });
@@ -294,7 +294,7 @@ fn loading_a_record_twice_reuses_its_entity() {
     })
     .insert_resource(Session::new(Id::new()))
     .init_resource::<LoadedEntities>()
-    .add_event::<PeerEvent>()
+    .add_message::<PeerEvent>()
     .add_systems(Update, move |mut commands: FluxCommands, mut loaded: ResMut<LoadedEntities>| {
         loaded.0.push(commands.load_record(id));
         loaded.0.push(commands.load_record(id));

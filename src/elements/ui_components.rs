@@ -1,7 +1,7 @@
 // DOM rendering needs ECS state, but not Bevy's GPU UI/text/render pipeline.
 // Keep the Bevy types available for consumers that select that renderer.
 #[cfg(feature = "bevy_ui")]
-pub use bevy::prelude::{BackgroundColor, Button};
+pub use bevy::{prelude::BackgroundColor, ui_widgets::Button};
 
 #[cfg(not(feature = "bevy_ui"))]
 mod dom {

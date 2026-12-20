@@ -1,5 +1,6 @@
 use ::serde::{Deserialize, Deserializer, Serialize, Serializer};
 use bevy_reflect::*;
+use super::CloneValue;
 
 /// An owned reflected value. Bindings unwrap this slot so paths continue
 /// directly through `ReactiveView.value`.
@@ -136,7 +137,7 @@ mod tests {
         }
         let id = Id::new();
         let old = OldView {
-            value: id.to_dynamic_struct(),
+            value: id.to_dynamic_struct().expect(REFLECT_CLONE_FAILED),
         };
         let new = ReactiveView {
             value: Dynamic::new(&id),

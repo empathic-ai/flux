@@ -1,4 +1,4 @@
-use bevy_reflect::{FromReflect, Reflect, ReflectRef, Struct, TypeInfo, Typed};
+use bevy_reflect::{FromReflect, Reflect, ReflectRef, structs::Struct, TypeInfo, Typed};
 //use tokio::sync::broadcast;
 //use tokio::sync::broadcast::Sender;
 //use tokio::sync::broadcast::Receiver;

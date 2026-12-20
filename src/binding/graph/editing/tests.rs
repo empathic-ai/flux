@@ -569,7 +569,7 @@ fn map_order_is_stable_and_commit_observers_see_reinserted_sessions() {
     }
     let r = row(&mut app, 1);
     app.world_mut().entity_mut(r).observe(
-        |ev: Trigger<EditCommitted>,
+        |ev: On<EditCommitted>,
          sessions: Query<&EditSession<Item>>,
          mut seen: ResMut<Seen>| {
             let session = sessions.get(ev.row).unwrap();
@@ -759,7 +759,7 @@ fn application_commit_observers_cannot_be_overwritten_by_a_later_editor_snapshot
     let r1 = app.world().get::<Children>(first).unwrap()[0];
     let r2 = app.world().get::<Children>(second).unwrap()[1];
     app.world_mut().entity_mut(r1).observe(
-        move |_: Trigger<EditCommitted>, mut models: Query<&mut Model>| {
+        move |_: On<EditCommitted>, mut models: Query<&mut Model>| {
             models.get_mut(source).unwrap().items[2].text = "domain action".into();
         },
     );

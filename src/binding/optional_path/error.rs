@@ -3,7 +3,7 @@ use core::fmt;
 use super::Access;
 use bevy::{
     prelude::*,
-    reflect::{ReflectKind, VariantType},
+    reflect::{ReflectKind, enums::VariantType},
 };
 
 /// The kind of [`AccessError`], along with some kind-specific information.

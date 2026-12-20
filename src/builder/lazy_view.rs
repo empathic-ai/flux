@@ -248,10 +248,10 @@ mod tests {
         let calls = Arc::new(AtomicUsize::new(0));
         let observed_calls = calls.clone();
         world.entity_mut(root).observe(
-            move |event: Trigger<ShowView>,
+            move |event: On<ShowView>,
                   children: Query<&Children>,
                   content: Query<&Content>| {
-                let child = children.get(event.target()).unwrap()[0];
+                let child = children.get(event.entity).unwrap()[0];
                 assert!(content.get(child).is_ok());
                 observed_calls.fetch_add(1, Ordering::SeqCst);
             },
@@ -261,7 +261,7 @@ mod tests {
         let mut queue = CommandQueue::default();
         let mut commands = Commands::new(&mut queue, &world);
         commands.queue(mount_visible_views);
-        commands.trigger_targets(ShowView { params: default() }, root);
+        commands.trigger(ShowView { entity: root, params: default() });
         queue.apply(&mut world);
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }

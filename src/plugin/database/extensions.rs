@@ -13,7 +13,7 @@ use std::panic::Location;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use bevy::ecs::component::{Mutable, Tick};
+use bevy::ecs::{component::Mutable, change_detection::Tick};
 use bevy::reflect::{GetTypeRegistration, Typed};
 use bevy::{ecs::system::SystemParam, prelude::*};
 #[cfg(feature = "surrealdb")]
@@ -596,8 +596,8 @@ impl FluxRegisterExt for App {
             .init_resource::<DBCache<T>>()
             .add_reactive::<T>();
         #[cfg(feature = "bevy_std")]
-        self.add_event::<DbRequestEvent>()
-            .add_event::<DbReceiveEvent>()
+        self.add_message::<DbRequestEvent>()
+            .add_message::<DbReceiveEvent>()
             .add_systems(Update, (
                 handle_db_events::<T>.run_if(run_if_db).run_if(record_is_persistent::<T>),
                 handle_memory_record_events::<T>.run_if(run_if_network::<T>).run_if(not(record_is_persistent::<T>)),
@@ -650,7 +650,7 @@ fn run_if_network<T: FluxRecord>(
 #[cfg(feature = "bevy_std")]
 fn handle_memory_record_events<T: FluxRecord>(
     mut commands: Commands, records: Query<(Entity, &DBRecord, Option<&T>)>,
-    mut requests: EventReader<DbRequestEvent>, mut received: EventReader<DbReceiveEvent>,
+    mut requests: MessageReader<DbRequestEvent>, mut received: MessageReader<DbReceiveEvent>,
     policies: Res<RecordPolicies>, peers: Res<AuthenticatedRecordPeers>, session: Res<Session>,
 ) {
     for request in requests.read() {
@@ -658,7 +658,7 @@ fn handle_memory_record_events<T: FluxRecord>(
         if let Some((_, _, Some(record))) = records.iter().find(|(_, identity, _)| identity.id == request.db_record_id) {
             if policies.can_read_record(request.db_record_id, peers.principal(request.peer_id), record) {
                 session.get_multiplexer().send_ev(Id::nil(), request.peer_id, AddComponentEvent {
-                    entity_id: Some(request.db_record_id), component_type: T::short_type_path().into(), component: record.to_dynamic_struct(),
+                    entity_id: Some(request.db_record_id), component_type: T::short_type_path().into(), component: record.to_dynamic_struct().expect(REFLECT_CLONE_FAILED),
                 });
             }
         }
@@ -667,7 +667,7 @@ fn handle_memory_record_events<T: FluxRecord>(
     for event in received.read() {
         if event.component_type != T::short_type_path() { continue; }
         if !super::access::accepts_legacy_record_snapshot(event.peer_id) { continue; }
-        if let Some(record) = T::from_dynamic(&event.component.to_dynamic_struct()) {
+        if let Some(record) = T::from_dynamic(&event.component.to_dynamic_struct().expect(REFLECT_CLONE_FAILED)) {
             #[cfg(feature = "server")]
             if !policies.can_read_record(event.db_record_id, peers.principal(event.peer_id), &record) { continue; }
             let entity = *entities.entry(event.db_record_id).or_insert_with(|| commands.spawn(DBRecord { id: event.db_record_id }).id());
@@ -704,8 +704,8 @@ fn on_add_component<T: Component<Mutability = Mutable> + Struct + Reflect + Part
 #[cfg(feature = "bevy_std")]
 fn handle_db_events<T: FluxRecord>(
     mut commands: Commands,
-    mut db_request_evs: EventReader<DbRequestEvent>,
-    mut db_receive_evs: EventReader<DbReceiveEvent>,
+    mut db_request_evs: MessageReader<DbRequestEvent>,
+    mut db_receive_evs: MessageReader<DbReceiveEvent>,
     policies: Res<RecordPolicies>,
     peers: Res<AuthenticatedRecordPeers>,
 ) {
@@ -747,7 +747,7 @@ fn handle_db_events<T: FluxRecord>(
                         AddComponentEvent {
                             entity_id: Some(id),
                             component_type: T::short_type_path().to_string(),
-                            component: record.to_dynamic_struct(),
+                            component: record.to_dynamic_struct().expect(REFLECT_CLONE_FAILED),
                         },
                     );
                 }
@@ -761,7 +761,7 @@ fn handle_db_events<T: FluxRecord>(
         if !super::access::accepts_legacy_record_snapshot(ev.peer_id) {
             continue;
         }
-        if let Some(record) = T::from_dynamic(&ev.component.to_dynamic_struct()) {
+        if let Some(record) = T::from_dynamic(&ev.component.to_dynamic_struct().expect(REFLECT_CLONE_FAILED)) {
             commands.upsert_record(ev.db_record_id, record, |_: InMut<T>| {});
         }
     }
@@ -901,7 +901,7 @@ fn replicate_owned_records<T: FluxRecord>(
                 AddComponentEvent {
                     entity_id: Some(db_record.id),
                     component_type: T::short_type_path().to_string(),
-                    component: record.to_dynamic_struct(),
+                    component: record.to_dynamic_struct().expect(REFLECT_CLONE_FAILED),
                 },
             );
         }

@@ -1,6 +1,7 @@
 //! Shared graph snapshots and one bounded scheduler.
 use super::*;
-use bevy::ecs::{component::Tick, system::SystemState};
+use bevy::ecs::{change_detection::Tick, system::SystemState};
+use crate::types::CloneValue;
 use std::{
     cell::RefCell,
     collections::{HashMap, VecDeque},
@@ -128,7 +129,7 @@ impl PathReads {
             world.contains_resource::<DBConfig>(),
             "Binding path requires DBConfig"
         );
-        let (query, db) = self.state.get(world);
+        let (query, db) = self.state.get(world).expect("system parameters were not available");
         let resolver = TrackingResolver {
             query: &query,
             db: &db,
@@ -327,7 +328,7 @@ pub fn evaluate_binding_graphs(world: &mut World) {
                 .collect();
             if !missing.is_empty() {
                 let mut state = SystemState::<(ResMut<DBConfig>, Commands)>::new(world);
-                let (mut database, mut commands) = state.get_mut(world);
+                let (mut database, mut commands) = state.get_mut(world).expect("system parameters were not available");
                 for (id, component) in missing {
                     crate::binding::load_record_component(id, component, &mut database, &mut commands);
                 }

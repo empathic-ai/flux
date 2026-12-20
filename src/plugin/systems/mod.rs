@@ -19,7 +19,7 @@ use std::{any::Any, sync::Arc};
 #[derive(Debug, Clone, Default, Component, Reflect)]
 pub struct UserMessage {}
 
-#[derive(Event)]
+#[derive(Event, Message)]
 pub struct SnapScrollY(pub Entity);
 
 #[derive(Debug, Clone, Default, Component, Reflect)]
@@ -77,16 +77,16 @@ pub struct Bindings {
         HashMap<(Entity, TypeId), HashMap<String, Box<dyn Any + Send + Sync>>>,
 }
 
-#[derive(Debug, Clone, Event)]
+#[derive(Debug, Clone, Event, Message)]
 pub struct LogInEvent {
     pub email: String,
     pub password: String,
 }
 
-#[derive(Debug, Clone, Event)]
+#[derive(Debug, Clone, Event, Message)]
 pub struct LogoutEvent {}
 
-#[derive(Debug, Clone, Event)]
+#[derive(Debug, Clone, Event, Message)]
 pub struct SignUpEvent {
     pub username: String,
     pub email: String,
@@ -155,7 +155,7 @@ pub struct GameManager {
     pub dynamic_view: Entity,
 }
 
-#[derive(Event, Clone)]
+#[derive(Event, Message, Clone)]
 pub struct HostGameEvent {
     pub game_manager: Entity,
     pub prompt: String,
@@ -169,13 +169,13 @@ pub struct DynamicView {
 #[derive(Clone, Component)]
 pub struct Clicked {}
 
-#[derive(Event, Clone)]
+#[derive(Event, Message, Clone)]
 pub struct SubmitEvent(pub Entity);
 
-#[derive(Event, Clone)]
+#[derive(Event, Message, Clone)]
 pub struct UpdateChatEvent(pub Entity);
 
-#[derive(Event)]
+#[derive(Event, Message)]
 pub struct ClickEvent(pub Entity);
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -231,7 +231,7 @@ pub fn process(world: &mut World) {
     let mut system_state: SystemState<(Query<(Entity, &mut Binding)>)> = SystemState::new(world);
 
     //let mut w_3 = w_3.lock().unwrap();
-    let (query) = system_state.get_mut(world);
+    let (query) = system_state.get_mut(world).expect("system parameters were not available");
 
     let mut source_component_ids:Vec<usize> = Vec::<usize>::new();
 
@@ -361,14 +361,14 @@ pub fn process_reactive_lists(
     reactive_lists: Query<(Entity, Ref<ReactiveListView>)>,
 ) {
     use bevy::ecs::system::command;
-    use bevy_reflect::List;
+    use bevy_reflect::list::List;
 
     for (entity, list) in reactive_lists {
         if list.is_added() || list.is_changed() {
             let list_type = if let Some(type_info) = list.value.get_represented_type_info() {
                 type_info.type_path_table().short_path()
             } else {
-                use bevy_reflect::DynamicList;
+                use bevy_reflect::list::DynamicList;
 
                 DynamicList::short_type_path()
             };
@@ -382,7 +382,6 @@ pub fn process_reactive_lists(
             commands.entity(entity).despawn_related::<Children>();
 
             for item in list.value.iter() {
-                use bevy::ecs::error::HandleError;
 
                 let element_type = item.reflect_short_type_path().to_owned();
                 let item_value = item.clone_value();
@@ -407,7 +406,7 @@ pub fn process_reactive_lists(
 
                     let mut system_state: SystemState<(Res<DBConfig>, ReactivesQuery)> =
                         SystemState::new(world);
-                    let (db_config, mut reactives) = system_state.get_mut(world);
+                    let (db_config, mut reactives) = system_state.get_mut(world).expect("system parameters were not available");
 
                     // List-item application doesn't feed back into the caller's changed_reactives--processed during next update_bindings() call
                     let mut scratch_changed = HashSet::new();
@@ -452,7 +451,7 @@ pub fn process_reactive_maps(
     maps: Query<(Entity, &ReactiveMapView, Option<&Children>), Changed<ReactiveMapView>>,
     rows: Query<(&ReactiveMapKey, &ReactiveView)>,
 ) {
-    use bevy::reflect::{DynamicMap, Map};
+    use bevy::reflect::{map::DynamicMap, map::Map};
     for (entity, map, children) in &maps {
         // A deserialized/unconfigured view has no renderer yet.
         let Some(render) = map.create_entity_func.as_ref() else {

@@ -1,5 +1,5 @@
 use super::*;
-use bevy::ecs::component::Tick;
+use bevy::ecs::change_detection::Tick;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},

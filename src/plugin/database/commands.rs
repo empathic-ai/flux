@@ -8,7 +8,7 @@ use bevy::{
         component::Mutable,
         query::QueryFilter,
         system::{
-            ExclusiveSystemParamFunction, ParamBuilder, RunSystemOnce, SystemParam, SystemState,
+            ParamBuilder, RunSystemOnce, SystemParam, SystemState,
         },
     },
     prelude::*,
@@ -123,10 +123,12 @@ impl<T, S, SM> Command for UpsertRecordWithCallback<T, S, SM>
 where
     S: UpsertSys<T, SM>,
 {
+    type Out = ();
+
     fn apply(mut self, world: &mut World) {
         let found = {
             let mut system_state: SystemState<Query<(Entity, &DBRecord)>> = SystemState::new(world);
-            let query = system_state.get_mut(world);
+            let query = system_state.get_mut(world).expect("system parameters were not available");
             query
                 .iter()
                 .find(|(_, db_rec)| db_rec.id == self.id)
@@ -144,7 +146,7 @@ where
         world.entity_mut(entity).insert(self.record);
 
         let mut system_state: SystemState<(Query<&mut T>, S::Param)> = SystemState::new(world);
-        let (mut query, params) = system_state.get_mut(world);
+        let (mut query, params) = system_state.get_mut(world).expect("system parameters were not available");
         let mut record = query.get_mut(entity).expect("component was just inserted");
 
         self.system.run(&mut record, params);
@@ -250,7 +252,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
                     Res<DBConfig>,
                 )> = SystemState::new(world);
                 {
-                    let (mut query, tasks, db_config) = system_state.get_mut(world);
+                    let (mut query, tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
 
                     let db = db_config.db.clone();
 
@@ -276,7 +278,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
                 SystemState::new(world);
             {
                 {
-                    let (mut query, tasks, db_config) = system_state.get_mut(world);
+                    let (mut query, tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
 
                     if let Some((mut _record, _)) =
                         query.iter_mut().find(|(_, db_rec)| db_rec.id == id)
@@ -322,7 +324,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
 
             self.apply(move |world: &mut World| {
                 let mut system_state: SystemState<(Tasks, Res<DBConfig>)> = SystemState::new(world);
-                let (tasks, db_config) = system_state.get_mut(world);
+                let (tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
                 let db = db_config.db.clone();
 
                 tasks.spawn_auto(async move |_| {
@@ -348,7 +350,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
 
             self.apply(move |world: &mut World| {
                 let mut system_state: SystemState<(Tasks, Res<DBConfig>)> = SystemState::new(world);
-                let (tasks, db_config) = system_state.get_mut(world);
+                let (tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
                 let db = db_config.db.clone();
 
                 tasks.spawn_auto(async move |_| {
@@ -373,7 +375,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
 
             self.apply(move |world: &mut World| {
                 let mut system_state: SystemState<(Tasks, Res<DBConfig>)> = SystemState::new(world);
-                let (tasks, db_config) = system_state.get_mut(world);
+                let (tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
                 let db = db_config.db.clone();
 
                 tasks.spawn_auto(async move |_| {
@@ -382,7 +384,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
                     async_world
                         .apply(move |world: &mut World| {
                             let mut system_state: SystemState<(S::Param)> = SystemState::new(world);
-                            let (params) = system_state.get_mut(world);
+                            let (params) = system_state.get_mut(world).expect("system parameters were not available");
                             system.run(records, params);
                             system_state.apply(world);
                         })
@@ -412,7 +414,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
 
         self.apply(move |world: &mut World| {
             let mut system_state: SystemState<(Tasks, Res<DBConfig>)> = SystemState::new(world);
-            let (tasks, db_config) = system_state.get_mut(world);
+            let (tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
             let db = db_config.db.clone();
 
             tasks.spawn_auto(async move |_| {
@@ -443,7 +445,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
 
         self.apply(move |world: &mut World| {
             let mut system_state: SystemState<(Tasks, Res<DBConfig>)> = SystemState::new(world);
-            let (tasks, db_config) = system_state.get_mut(world);
+            let (tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
             let db = db_config.db.clone();
 
             tasks.spawn_auto(async move |_| {
@@ -476,7 +478,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
 
         self.apply(move |world: &mut World| {
             let mut system_state: SystemState<(Tasks, Res<DBConfig>)> = SystemState::new(world);
-            let (tasks, db_config) = system_state.get_mut(world);
+            let (tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
             let db = db_config.db.clone();
 
             tasks.spawn_auto(async move |_| {
@@ -491,7 +493,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
                 async_world
                     .apply(move |world: &mut World| {
                         let mut system_state: SystemState<S::Param> = SystemState::new(world);
-                        let params = system_state.get_mut(world);
+                        let params = system_state.get_mut(world).expect("system parameters were not available");
                         system.run(result, params);
                         system_state.apply(world);
                     })
@@ -521,7 +523,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
 
         self.apply(move |world: &mut World| {
             let mut system_state: SystemState<(Tasks, Res<DBConfig>)> = SystemState::new(world);
-            let (tasks, db_config) = system_state.get_mut(world);
+            let (tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
             let db = db_config.db.clone();
 
             tasks.spawn_auto(async move |_| {
@@ -536,7 +538,7 @@ impl AsyncDbCommandsExt for AsyncWorld {
                 async_world
                     .apply(move |world: &mut World| {
                         let mut system_state: SystemState<S::Param> = SystemState::new(world);
-                        let params = system_state.get_mut(world);
+                        let params = system_state.get_mut(world).expect("system parameters were not available");
                         system.run(result, params);
                         system_state.apply(world);
                     })
@@ -575,7 +577,7 @@ async fn upsert_record<T, O, S, SM>(
                 let is_record = {
                     let mut system_state: SystemState<Query<(Entity, Mut<T>, &DBRecord)>> =
                         SystemState::new(world);
-                    let query = system_state.get_mut(world);
+                    let query = system_state.get_mut(world).expect("system parameters were not available");
                     query
                         .iter()
                         .find(|(_, _, db_rec)| db_rec.id == id)
@@ -589,7 +591,7 @@ async fn upsert_record<T, O, S, SM>(
                 let mut system_state: SystemState<(Query<(Mut<T>, &DBRecord)>, S::Param)> =
                     SystemState::new(world);
                 {
-                    let (mut query, params) = system_state.get_mut(world);
+                    let (mut query, params) = system_state.get_mut(world).expect("system parameters were not available");
 
                     if let Some((mut record, _)) =
                         query.iter_mut().find(|(_, db_rec)| db_rec.id == id)
@@ -625,7 +627,7 @@ async fn get_record<T, O, S, SM>(
                 let is_record = {
                     let mut system_state: SystemState<Query<(Entity, Mut<T>, &DBRecord)>> =
                         SystemState::new(world);
-                    let query = system_state.get_mut(world);
+                    let query = system_state.get_mut(world).expect("system parameters were not available");
                     query.iter().any(|(_, _, db_rec)| db_rec.id == id)
                 };
 
@@ -636,7 +638,7 @@ async fn get_record<T, O, S, SM>(
                 let mut system_state: SystemState<(Query<(Mut<T>, &DBRecord)>, S::Param)> =
                     SystemState::new(world);
                 {
-                    let (mut query, params) = system_state.get_mut(world);
+                    let (mut query, params) = system_state.get_mut(world).expect("system parameters were not available");
 
                     if let Some((mut record, _)) =
                         query.iter_mut().find(|(_, db_rec)| db_rec.id == id)
@@ -686,7 +688,7 @@ async fn try_get_record<T, O, S, SM>(
                 let found = {
                     let mut system_state: SystemState<Query<(Entity, &DBRecord)>> =
                         SystemState::new(world);
-                    let query = system_state.get_mut(world);
+                    let query = system_state.get_mut(world).expect("system parameters were not available");
                     query
                         .iter()
                         .find(|(_, db_rec)| db_rec.id == id)
@@ -706,7 +708,7 @@ async fn try_get_record<T, O, S, SM>(
                 let mut system_state: SystemState<(Query<(Mut<T>, &DBRecord)>, S::Param)> =
                     SystemState::new(world);
                 {
-                    let (mut query, params) = system_state.get_mut(world);
+                    let (mut query, params) = system_state.get_mut(world).expect("system parameters were not available");
 
                     if let Some((mut record, _)) =
                         query.iter_mut().find(|(_, db_rec)| db_rec.id == id)
@@ -723,7 +725,7 @@ async fn try_get_record<T, O, S, SM>(
             .apply(move |world: &mut World| {
                 let mut system_state: SystemState<(S::Param)> = SystemState::new(world);
                 {
-                    let (params) = system_state.get_mut(world);
+                    let (params) = system_state.get_mut(world).expect("system parameters were not available");
                     system.run(None, params);
                 }
                 system_state.apply(world);
@@ -912,7 +914,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
         self.queue(move |world: &mut World| {
 
             let mut system_state: SystemState<(Res<AsyncRunner>, Tasks, Res<DBConfig>, Query<(Mut<T>, &DBRecord)>, S::Param)> = SystemState::new(world);
-            let (runner, tasks, db, mut query, params) = system_state.get_mut(world);
+            let (runner, tasks, db, mut query, params) = system_state.get_mut(world).expect("system parameters were not available");
             if let Some((mut record, _)) = query.iter_mut().find(|(_, db_rec)| db_rec.id == id)
             {
                 system.run(&mut record, params);
@@ -942,7 +944,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
         self.queue(move |world: &mut World| {
             let mut system_state: SystemState<(Res<AsyncRunner>, Tasks)> = SystemState::new(world);
             {
-                let (runner, tasks) = system_state.get_mut(world);
+                let (runner, tasks) = system_state.get_mut(world).expect("system parameters were not available");
 
                 let async_world = runner.get_async_world();
                 tasks.spawn_auto(async move |_| {
@@ -952,7 +954,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
             system_state.apply(world);
             /*
             let mut system_state: SystemState<(Res<AsyncRunner>)> = SystemState::new(world);
-            let (runner) = system_state.get_mut(world);
+            let (runner) = system_state.get_mut(world).expect("system parameters were not available");
             runner.run(task);
             */
         });
@@ -979,7 +981,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
                 S::Param,
             )> = SystemState::new(world);
             {
-                let (runner, tasks, db, mut query, params) = system_state.get_mut(world);
+                let (runner, tasks, db, mut query, params) = system_state.get_mut(world).expect("system parameters were not available");
                 if let Some((mut record, _)) = query.iter_mut().find(|(_, db_rec)| db_rec.id == id)
                 {
                     system.run(Some(&mut record), params);
@@ -1017,7 +1019,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
             let records = {
                 let mut system_state: SystemState<Query<(&T, &DBRecord), F>> =
                     SystemState::new(world);
-                let query = system_state.get_mut(world);
+                let query = system_state.get_mut(world).expect("system parameters were not available");
                 let mut records = Vec::new();
 
                 if !limit.is_some_and(|limit| limit == 0) {
@@ -1035,7 +1037,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
             };
 
             let mut system_state: SystemState<S::Param> = SystemState::new(world);
-            let params = system_state.get_mut(world);
+            let params = system_state.get_mut(world).expect("system parameters were not available");
             system.run(records, params);
             system_state.apply(world);
         });
@@ -1060,7 +1062,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
             let result = {
                 let mut system_state: SystemState<Query<(&T, &DBRecord), F>> =
                     SystemState::new(world);
-                let query = system_state.get_mut(world);
+                let query = system_state.get_mut(world).expect("system parameters were not available");
                 let max_matches = limit.map_or(2, |limit| limit.min(2));
                 let mut records = Vec::new();
 
@@ -1087,7 +1089,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
             };
 
             let mut system_state: SystemState<S::Param> = SystemState::new(world);
-            let params = system_state.get_mut(world);
+            let params = system_state.get_mut(world).expect("system parameters were not available");
             system.run(result, params);
             system_state.apply(world);
         });
@@ -1153,7 +1155,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
         self.queue(move |world: &mut World| {
             let mut system_state: SystemState<(Res<AsyncRunner>, Tasks, Res<DBConfig>)> =
                 SystemState::new(world);
-            let (runner, tasks, db_config) = system_state.get_mut(world);
+            let (runner, tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
             let async_world = runner.get_async_world();
             let db = db_config.db.clone();
 
@@ -1168,7 +1170,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
                 async_world
                     .apply(move |world: &mut World| {
                         let mut system_state: SystemState<S::Param> = SystemState::new(world);
-                        let params = system_state.get_mut(world);
+                        let params = system_state.get_mut(world).expect("system parameters were not available");
                         system.run(result, params);
                         system_state.apply(world);
                     })
@@ -1193,7 +1195,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
         self.queue(move |world: &mut World| {
             let mut system_state: SystemState<(Res<AsyncRunner>, Tasks, Res<DBConfig>)> =
                 SystemState::new(world);
-            let (runner, tasks, db_config) = system_state.get_mut(world);
+            let (runner, tasks, db_config) = system_state.get_mut(world).expect("system parameters were not available");
             let async_world = runner.get_async_world();
             let db = db_config.db.clone();
 
@@ -1208,7 +1210,7 @@ impl<'w, 's> DbCommandsExt for Commands<'w, 's> {
                 async_world
                     .apply(move |world: &mut World| {
                         let mut system_state: SystemState<S::Param> = SystemState::new(world);
-                        let params = system_state.get_mut(world);
+                        let params = system_state.get_mut(world).expect("system parameters were not available");
                         system.run(result, params);
                         system_state.apply(world);
                     })
@@ -1227,7 +1229,7 @@ where
     let mut system_state: SystemState<(Query<(Mut<T>, &DBRecord)>, S::Param)> =
         SystemState::new(world);
     {
-        let (mut query, params) = system_state.get_mut(world);
+        let (mut query, params) = system_state.get_mut(world).expect("system parameters were not available");
 
         if let Some((mut record, _)) = query.iter_mut().find(|(_, db_rec)| db_rec.id == id) {
             system.run(&mut record, params);

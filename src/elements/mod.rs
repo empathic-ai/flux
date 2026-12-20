@@ -1,6 +1,8 @@
 mod interact_state;
 mod ui_components;
 pub use ui_components::*;
+// Explicit so it wins over `bevy::prelude::*`, which still exports Bevy's deprecated button.
+pub use ui_components::Button;
 
 use crate::prelude::*;
 use bevy::{ecs::system::SystemId, prelude::*};
@@ -91,8 +93,11 @@ pub struct Route {
     pub name: String,
 }
 
-#[derive(Event)]
+/// Triggered on a routed view when it is shown.
+#[derive(EntityEvent)]
 pub struct ShowView {
+    /// The view being shown.
+    pub entity: Entity,
     pub params: HashMap<String, String>,
 }
 

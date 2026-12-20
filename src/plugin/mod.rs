@@ -36,10 +36,10 @@ mod systems;
 pub use systems::*;
 
 use crate::prelude::*;
-use bevy::{ecs::system::SystemState, prelude::*, reflect::DynamicStruct};
+use bevy::{ecs::system::SystemState, prelude::*, reflect::structs::DynamicStruct};
 
 #[cfg(feature = "subsecond")]
-use bevy_simple_subsecond_system::prelude::*;
+use bevy_hotpatching_experiments::prelude::*;
 use common::prelude::*;
 
 pub struct FluxPlugin {
@@ -89,8 +89,8 @@ impl Plugin for FluxPlugin {
         app.init_state::<DatabaseState>()
             .init_state::<SessionState>()
             .insert_resource(self.config.clone())
-            .add_event::<NetworkEvent>()
-            .add_event::<PeerEvent>()
+            .add_message::<NetworkEvent>()
+            .add_message::<PeerEvent>()
             .add_systems(
                 Update,
                 relay_network_events.run_if(in_state(SessionState::Ready)),
@@ -130,8 +130,8 @@ fn startup(world: &mut World) {
 
 pub fn relay_network_events(
     mut session: ResMut<Session>,
-    mut peer_evs: ResMut<Events<PeerEvent>>,
-    mut network_evs: ResMut<Events<NetworkEvent>>,
+    mut peer_evs: ResMut<Messages<PeerEvent>>,
+    mut network_evs: ResMut<Messages<NetworkEvent>>,
 ) {
     for ev in peer_evs.get_cursor().read(&peer_evs) {
         //info!("Sending network event of type {:?}!", ev.network_event.as_ref().unwrap().network_event_type.clone().unwrap());
@@ -145,7 +145,7 @@ pub fn relay_network_events(
     //info!("Trying to receive network events...");
     while let Some(ev) = session.get_channel_mut().try_recv() {
         //info!("Relaying network event {}!", ev.get_ev_name());
-        network_evs.send(ev);
+        network_evs.write(ev);
     }
 }
 
@@ -164,7 +164,7 @@ impl<'w, 's> NetworkCommandsExt for Commands<'w, 's> {
         self.queue(move |world: &mut World| {
             let mut system_state: SystemState<(ResMut<Session>)> = SystemState::new(world);
             {
-                let (mut session) = system_state.get_mut(world);
+                let (mut session) = system_state.get_mut(world).expect("system parameters were not available");
                 session.send_ev(recipient_id, ev);
             }
             system_state.apply(world);

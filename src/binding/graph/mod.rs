@@ -2,7 +2,7 @@
 mod expression;
 mod process;
 mod system;
-use system::GraphSystem;
+use system::{GraphSystem, clamp_last_run};
 mod runtime;
 pub use expression::{BindingExpr, BindingExprInputs, IntoBindingExpr, process, process_system};
 pub use process::{ProcessFn, ProcessInputs};
@@ -14,12 +14,12 @@ use anyhow::{Result, anyhow, ensure};
 use bevy::{
     ecs::system::{ReadOnlySystem, System},
     prelude::*,
-    reflect::{DynamicList, PartialReflect, ReflectRef},
+    reflect::{list::DynamicList, PartialReflect, ReflectRef},
 };
 use bevy_trait_query::All;
 
 use crate::prelude::{
-    DBConfig, EntityResolver, Id, OptionalParsedPath, PathStep, PathWalker, Reactive,
+    CloneValue, DBConfig, EntityResolver, Id, OptionalParsedPath, PathStep, PathWalker, Reactive,
     ReactivesQuery, apply_value_at_target_path,
 };
 
@@ -601,9 +601,6 @@ impl BindingGraph {
                 continue;
             };
             system.check_change_tick(world.read_change_tick());
-            system
-                .validate_param(world)
-                .map_err(|error| anyhow!("{}: {error}", node.name))?;
             let inputs = node
                 .inputs
                 .iter()
@@ -645,10 +642,10 @@ impl BindingGraph {
             }
             let dependencies = current.dependencies.clone();
             sink.system.check_change_tick(world.read_change_tick());
-            sink.system
-                .validate_param(world)
-                .map_err(|error| anyhow!("Binding destination: {error}"))?;
-            let result = sink.system.run(snapshot_copy(&values[sink.input]), world);
+            let result = sink
+                .system
+                .run(snapshot_copy(&values[sink.input]), world)
+                .map_err(|error| anyhow!("Binding destination: {error}"));
             // A writer can traverse multiple components. Invalidate explicitly:
             // multiple writes can share Bevy's tick within an exclusive system.
             reads.invalidate(&dependencies);
@@ -730,13 +727,11 @@ impl TwoWayLink {
     fn read(&mut self, world: &World) -> Result<(BindingValue, BindingValue)> {
         for reader in [&mut self.source, &mut self.target] {
             reader.check_change_tick(world.read_change_tick());
-            reader
-                .validate_param(world)
-                .map_err(|error| anyhow!("Two-way binding: {error}"))?;
         }
+        let context = |error: anyhow::Error| anyhow!("Two-way binding: {error}");
         Ok((
-            self.source.run_readonly(vec![], world)?,
-            self.target.run_readonly(vec![], world)?,
+            self.source.run_readonly(vec![], world).map_err(context)?,
+            self.target.run_readonly(vec![], world).map_err(context)?,
         ))
     }
     fn plan(&mut self, world: &World) -> Result<LinkPlan> {

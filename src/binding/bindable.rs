@@ -1,7 +1,7 @@
 use crate::prelude::*;
 use bevy::{
     prelude::*,
-    reflect::{DynamicList, DynamicMap, List, Map},
+    reflect::{list::DynamicList, map::DynamicMap, list::List, map::Map},
 };
 use derive_more::Debug;
 use serde::{Deserialize, Serialize};
@@ -28,7 +28,7 @@ pub struct ReactiveView {
 // TODO: Implement FromReflect for DynamicLists, similar to DynamicStructs
 #[derive(Component, SmartClone, Debug, Reflect, Reactive, Serialize, Deserialize)]
 pub struct ReactiveListView {
-    #[clone(clone_with = "DynamicList::to_dynamic_list")]
+    #[clone(clone_with = "clone_dynamic_list")]
     #[serde(with = "dynamic_list_serde")]
     pub value: DynamicList,
     #[reflect(ignore)]
@@ -42,7 +42,7 @@ pub struct ReactiveListView {
 /// Iteration order is unspecified.
 #[derive(Component, SmartClone, Debug, Reflect, Reactive, Serialize, Deserialize)]
 pub struct ReactiveMapView {
-    #[clone(clone_with = "DynamicMap::to_dynamic_map")]
+    #[clone(clone_with = "clone_dynamic_map")]
     #[serde(with = "dynamic_map_serde")]
     pub value: DynamicMap,
     #[reflect(ignore)]

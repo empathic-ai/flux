@@ -1,6 +1,6 @@
 use super::*;
 use crate::prelude::*;
-use bevy::{ecs::system::RunSystemOnce, reflect::Map};
+use bevy::{ecs::system::RunSystemOnce, reflect::map::Map};
 use std::collections::HashMap;
 
 #[derive(Component, Reflect, Clone)]
@@ -138,7 +138,7 @@ fn map_builders_render_keys_values_and_replace_nested_snapshots() {
 fn map_view_round_trips_and_unconfigured_views_do_not_panic() {
     let expected = HashMap::from([("key".to_string(), "value".to_string())]);
     let view = ReactiveMapView {
-        value: expected.to_dynamic_map(),
+        value: expected.to_dynamic_map().expect(REFLECT_CLONE_FAILED),
         create_entity_func: None,
     };
     let cloned = ReactiveMapView::from_reflect(view.clone_value().as_ref()).unwrap();

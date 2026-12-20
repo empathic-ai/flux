@@ -19,7 +19,7 @@ fn compile_protocol() -> Result<(), Box<dyn std::error::Error>> {
     if cfg!(feature = "bevy") {
         builder = builder.type_attribute(
             ".",
-            "#[derive(crate::prelude::Reactive, bevy::prelude::Reflect, bevy::prelude::Event)]",
+            "#[derive(crate::prelude::Reactive, bevy::prelude::Reflect, bevy::prelude::Event, bevy::prelude::Message)]",
         );
     }
     builder

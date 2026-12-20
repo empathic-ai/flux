@@ -23,7 +23,7 @@ impl AsyncRunner {
         let async_world = self.0.clone();
         self.0.apply(move |world: &mut World| {
             let mut system_state: SystemState<(Tasks)> = SystemState::new(world);
-            let (tasks) = system_state.get_mut(world);
+            let (tasks) = system_state.get_mut(world).expect("system parameters were not available");
 
             tasks.spawn_auto(async move |_| {
                 task(async_world).await;
