@@ -81,6 +81,7 @@ impl Plugin for FluxPlugin {
         #[cfg(feature = "bevy_std")]
         app.add_reactive::<Control>()
             .add_reactive::<TextButton>()
+            .add_reactive::<StyleClass>()
             .add_reactive::<ImageTextButton>()
             .add_reactive::<ImageRect>()
             .add_reactive::<InputField>()

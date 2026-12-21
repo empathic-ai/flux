@@ -279,6 +279,15 @@ impl Default for HList {
 #[derive(Component, Debug, Default)]
 pub struct Shadow {}
 
+/// Style class names for renderers that have them (the DOM renderer sets the
+/// element's `class` attribute, so an app stylesheet can add hover states,
+/// borders and transitions). Space-separated; other renderers ignore it.
+/// Reactive, so a binding can switch it (`component_path!(StyleClass.names)`).
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq, Component, Reflect, Reactive)]
+pub struct StyleClass {
+    pub names: String,
+}
+
 /// Renders a transparent element with an opaque CSS box shadow surrounding it.
 /// The DOM renderer uses this to create a single composited cutout window.
 #[derive(Component, Debug, Default)]
