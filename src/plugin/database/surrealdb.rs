@@ -480,7 +480,7 @@ async fn connect_database(database_address: String) -> anyhow::Result<Surreal<An
 #[cfg(feature = "surrealdb")]
 fn get_database_address() -> anyhow::Result<String> {
     if cfg!(target_arch = "wasm32") {
-        // IndexedDB currently not working--ideal for WASM, but issues present: https://github.com/surrealdb/indxdb/issues/9
+        // IndexedDB, kept between visits. tests/indexeddb.rs checks it in a browser.
         return Ok("indxdb://MyDatabase".to_string());
     }
     if cfg!(feature = "server") {

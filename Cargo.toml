@@ -112,6 +112,11 @@ tokio-host = { package = "tokio", version = "1", features = ["net", "rt", "fs", 
 postcard = { version = "1", features = ["alloc"] }
 tower = { version = "0.5", features = ["util"] }
 
+# Browser tests (tests/indexeddb.rs), run with wasm-bindgen-test-runner.
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "0.3"
+futures = "0.3.25"
+
 [build-dependencies]
 tonic-build = { version = "0.10.2", default-features = false, features = ["prost"], optional = true }
 prost-build = { version = "0.12.3", optional = true }
