@@ -368,6 +368,12 @@ impl Default for TextLabel {
     }
 }
 
+/// Marks a label whose text is HTML written by the app itself. Without it a
+/// label shows its text as plain text, so text from records or people can never
+/// become markup or script. Never add it to a label that shows such text.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub struct TrustedMarkup;
+
 /*
 impl Node {
     pub fn new() -> Self {
