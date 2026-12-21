@@ -27,6 +27,8 @@ pub use service::*;
 pub mod client;
 #[cfg(feature = "server")]
 pub mod server;
+#[cfg(all(feature = "http_server", not(target_arch = "wasm32")))]
+pub mod web_host;
 
 #[cfg(feature = "bevy")]
 pub mod binding;

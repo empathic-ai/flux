@@ -24,7 +24,7 @@ surrealdb = ["dep:surrealdb", "castaway"]
 local_database = ["surrealdb", "surrealdb/kv-surrealkv"]
 database_backup = ["surrealdb", "surrealdb/protocol-http"]
 bevy_std = ["bevy", "common/bevy_std", "bevy/bevy_log"]
-http_server = ["axum"]
+http_server = ["axum", "dep:tower-http", "dep:brotli", "dep:flate2", "dep:tokio-host"]
 subsecond = ["bevy_std", "bevy_hotpatching_experiments"]
 
 [dependencies]
@@ -96,9 +96,15 @@ wasm-bindgen-futures = "0.4"
 
 [target.'cfg(all(not(target_arch = "ios"), not(target_arch = "wasm32"), not(target_os = "android"), not(target_arch = "xtensa")))'.dependencies]
 axum = { version = "0.8.1", features = ["multipart", "macros", "ws"], optional = true }
+# The web host (`http_server`): static files, compression and caching.
+tower-http = { version = "0.6", default-features = false, features = ["fs"], optional = true }
+brotli = { version = "8", optional = true }
+flate2 = { version = "1", optional = true }
+tokio-host = { package = "tokio", version = "1", features = ["net", "rt", "fs", "macros"], optional = true }
 
 [dev-dependencies]
 postcard = { version = "1", features = ["alloc"] }
+tower = { version = "0.5", features = ["util"] }
 
 [build-dependencies]
 tonic-build = { version = "0.10.2", default-features = false, features = ["prost"], optional = true }
