@@ -5,11 +5,17 @@ edition = "2024"
 exclude = ["/examples"]
 
 [features]
-default = ["bevy_std", "bevy_ui", "futures", "tokio"]
+default = ["bevy", "bevy_std", "bevy_ui", "futures", "tokio"]
 bevy_reflect = ["schema", "flux_core/bevy_reflect", "dep:bevy_reflect", "reflect-steroids"]
 schema = ["serde", "dep:sha2", "dep:inventory", "dep:bevy_platform", "uuid/serde"]
-bevy = ["dep:bevy", "bevy_reflect", "flux_core/bevy", "common/bevy", "bevy-trait-query"]
-bevy_ui = ["bevy", "bevy/bevy_ui", "bevy/bevy_ui_debug", "bevy/bevy_ui_widgets"]
+# Bevy without reflected serialization of its own types or change-location
+# tracking: what Flux's bindings and UI builders need. A web app that never
+# serializes Bevy components saves about 2.5 MB of wasm code with it.
+bevy_base = ["dep:bevy", "bevy_reflect", "flux_core/bevy", "common/bevy", "bevy-trait-query"]
+# Bevy with serializable built-in types and change-location tracking, as
+# replication and the database layer expect.
+bevy = ["bevy_base", "bevy/serialize", "bevy/track_location"]
+bevy_ui = ["bevy_base", "bevy/bevy_ui", "bevy/bevy_ui_debug", "bevy/bevy_ui_widgets"]
 serde = ["dep:serde", "dep:serde_json", "dep:serde_with"]
 dynamic_linking = ["bevy?/dynamic_linking"]
 tonic = ["dep:tonic", "prost", "dep:tonic-build", "dep:prost-build"]
@@ -18,12 +24,12 @@ tokio = ["common/tokio", "bevy-wasm-tasks"]
 rpc = ["bevy_reflect", "dep:futures"]
 rpc_secure = ["rpc", "dep:snow"]
 futures = ["bevy-async-ecs", "rpc", "futures-util", "future_handles"]
-server = ["dioxus-cli-config", "http_server"] # "dioxus-fullstack/server"
-client = []
+server = ["dioxus-cli-config", "http_server", "bevy?/serialize", "bevy?/track_location"] # "dioxus-fullstack/server"
+client = ["bevy?/serialize", "bevy?/track_location"]
 surrealdb = ["dep:surrealdb", "castaway"]
 local_database = ["surrealdb", "surrealdb/kv-surrealkv"]
 database_backup = ["surrealdb", "surrealdb/protocol-http"]
-bevy_std = ["bevy", "common/bevy_std", "bevy/bevy_log"]
+bevy_std = ["bevy_base", "common/bevy_std", "bevy/bevy_log"]
 http_server = ["axum", "dep:tower-http", "dep:brotli", "dep:flate2", "dep:tokio-host"]
 subsecond = ["bevy_std", "bevy_hotpatching_experiments"]
 
@@ -31,7 +37,7 @@ subsecond = ["bevy_std", "bevy_hotpatching_experiments"]
 snow = { version = "0.10.0", default-features = false, features = ["default-resolver", "use-curve25519", "use-chacha20poly1305", "use-sha2", "use-getrandom"], optional = true }
 bevy_platform = { git = "https://github.com/empathic-ai/bevy.git", branch = "upgrade/0.20.1", default-features = false, features = ["alloc"], optional = true }
 bevy_reflect = { git = "https://github.com/empathic-ai/bevy.git", branch = "upgrade/0.20.1", default-features = false, features = ["uuid"], optional = true }
-bevy = { git = "https://github.com/empathic-ai/bevy.git", branch = "upgrade/0.20.1", default-features = false, features = ["serialize", "bevy_state", "bevy_color", "track_location"], optional = true }
+bevy = { git = "https://github.com/empathic-ai/bevy.git", branch = "upgrade/0.20.1", default-features = false, features = ["bevy_state", "bevy_color"], optional = true }
 bevy_hotpatching_experiments = { git = "https://github.com/Catchawink/bevy_simple_subsecond_system.git", branch = "upgrade/bevy-0.20", optional = true }
 dioxus-cli-config = { version = "0.7.0-alpha.2", optional = true }
 # "bevy_ui", "bevy_asset", "bevy_state", "bevy_scene"

@@ -1,10 +1,10 @@
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 use bevy::prelude::*;
 use bevy_reflect::*;
 
 const LOCALHOST: &str = "localhost";
 
-#[cfg_attr(feature = "bevy", derive(Resource))]
+#[cfg_attr(feature = "bevy_base", derive(Resource))]
 #[derive(Clone)]
 pub struct FluxConfig {
     host_name: String,

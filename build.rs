@@ -16,7 +16,7 @@ fn compile_protocol() -> Result<(), Box<dyn std::error::Error>> {
     // Historical alternative: config.extern_path(".flux.Dynamic", "crate::prelude::Dynamic");
 
     let mut builder = tonic_build::configure();
-    if cfg!(feature = "bevy") {
+    if cfg!(feature = "bevy_base") {
         builder = builder.type_attribute(
             ".",
             "#[derive(crate::prelude::Reactive, bevy::prelude::Reflect, bevy::prelude::Event, bevy::prelude::Message)]",

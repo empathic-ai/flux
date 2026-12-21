@@ -30,18 +30,18 @@ pub mod server;
 #[cfg(all(feature = "http_server", not(target_arch = "wasm32")))]
 pub mod web_host;
 
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 pub mod binding;
 #[cfg(feature = "bevy_std")]
 pub mod builder;
 #[cfg(feature = "bevy_std")]
 pub mod elements;
 
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 pub mod constants;
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 pub mod functions;
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 pub mod plugin;
 #[cfg(feature = "bevy_reflect")]
 pub mod types;
@@ -70,21 +70,21 @@ pub mod rpc_auth;
 pub mod rpc_secure;
 
 pub mod prelude {
-    #[cfg(feature = "bevy")]
+    #[cfg(feature = "bevy_base")]
     pub use crate::binding::*;
     #[cfg(feature = "bevy_std")]
     pub use crate::builder::*;
     #[cfg(feature = "client")]
     pub use crate::client::*;
-    #[cfg(feature = "bevy")]
+    #[cfg(feature = "bevy_base")]
     pub use crate::constants::*;
     #[cfg(feature = "bevy_std")]
     pub use crate::elements::*;
-    #[cfg(feature = "bevy")]
+    #[cfg(feature = "bevy_base")]
     pub use crate::functions::*;
     #[cfg(feature = "bevy_reflect")]
     pub use crate::multiplexer::*;
-    #[cfg(feature = "bevy")]
+    #[cfg(feature = "bevy_base")]
     pub use crate::plugin::*;
     #[cfg(feature = "bevy_reflect")]
     pub use crate::serialization::*;

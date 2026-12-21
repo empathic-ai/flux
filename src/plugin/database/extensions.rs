@@ -38,7 +38,7 @@ pub struct DBRecord {
 pub struct Loading {}
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "bevy", derive(Reflect))]
+#[cfg_attr(feature = "bevy_base", derive(Reflect))]
 pub struct TypedID<T> {
     pub id: String,
     #[reflect(ignore)]

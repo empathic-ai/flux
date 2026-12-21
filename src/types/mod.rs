@@ -1,9 +1,9 @@
 use crate::prelude::*;
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 use bevy::{ecs::component::Mutable, prelude::*};
 #[cfg(feature = "bevy_reflect")]
 use bevy_reflect::{structs::DynamicStruct, prelude::*};
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 use bevy_reflect::{GetTypeRegistration, Typed};
 #[cfg(feature = "bevy_reflect")]
 use ron::ser::{PrettyConfig, to_string_pretty};
@@ -22,9 +22,9 @@ mod async_runner;
 #[cfg(feature = "futures")]
 pub use async_runner::*;
 
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 mod in_option;
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 pub use in_option::*;
 
 mod dynamic;
@@ -107,7 +107,7 @@ impl ToDynamicStruct for dyn PartialReflect {
     }
 }
 
-#[cfg(feature = "bevy")]
+#[cfg(feature = "bevy_base")]
 pub trait FluxRecord = Component<Mutability = Mutable>
     + Struct
     + PartialReflect
@@ -120,7 +120,7 @@ pub trait FluxRecord = Component<Mutability = Mutable>
     + Serialize
     + DeserializeOwned;
 
-#[cfg_attr(feature = "bevy", derive(Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Event, Message))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone)]
 pub struct PeerEvent {
@@ -128,7 +128,7 @@ pub struct PeerEvent {
     pub network_event: Option<NetworkEvent>,
 }
 
-#[cfg_attr(feature = "bevy", derive(States))]
+#[cfg_attr(feature = "bevy_base", derive(States))]
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum DatabaseState {
     #[default]
@@ -142,7 +142,7 @@ pub enum DatabaseState {
 
 pub type DbState = DatabaseState;
 
-#[cfg_attr(feature = "bevy", derive(States))]
+#[cfg_attr(feature = "bevy_base", derive(States))]
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum SessionState {
     #[default]
@@ -152,7 +152,7 @@ pub enum SessionState {
     Failed,
 }
 
-#[cfg_attr(feature = "bevy", derive(States))]
+#[cfg_attr(feature = "bevy_base", derive(States))]
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum NetworkState {
     #[default]
@@ -162,7 +162,7 @@ pub enum NetworkState {
 
 ///
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -171,14 +171,14 @@ pub struct AddEntityEvent {
 }
 ///
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct RemoveEntityEvent {}
 ///
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -187,7 +187,7 @@ pub struct TrackRecordEvent {
 }
 /// Requests one record component on an entity.
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct TrackRecordComponentEvent {
@@ -196,7 +196,7 @@ pub struct TrackRecordComponentEvent {
 }
 ///
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -204,21 +204,21 @@ pub struct UntrackEntityEvent {}
 
 ///
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct RemoveComponentEvent {}
 ///
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct ChangePropertyEvent {}
 ///
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -231,7 +231,7 @@ pub struct AddElementEvent {
 }
 ///
 #[derive(Reflect, Reactive, documented::Documented)]
-#[cfg_attr(feature = "bevy", derive(Component, Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Component, Event, Message))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -245,7 +245,7 @@ pub struct RemoveElementEvent {
 /// This is a placeholder comment.
 #[derive(Reactive, Reflect, SmartClone, documented::Documented)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "bevy", derive(Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Event, Message))]
 #[allow(clippy::derive_partial_eq_without_eq)]
 #[derive(Debug)]
 pub struct AddComponentEvent {
@@ -257,8 +257,8 @@ pub struct AddComponentEvent {
 }
 
 /*
-#[cfg(feature = "bevy")]
-#[cfg_attr(feature = "bevy", derive(Reflect))]
+#[cfg(feature = "bevy_base")]
+#[cfg_attr(feature = "bevy_base", derive(Reflect))]
 #[derive(Clone, PartialEq, ::prost::Message, Hash, Eq)]
 pub struct Thing {
     #[prost(string, tag = "1")]
@@ -390,7 +390,7 @@ impl GetTypeRegistration for Dynamic {
 */
 
 #[derive(Clone)]
-#[cfg_attr(feature = "bevy", derive(Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Event, Message))]
 pub struct DbRequestEvent {
     pub peer_id: Id,
     pub db_record_id: Id,
@@ -400,7 +400,7 @@ pub struct DbRequestEvent {
 /// This is a test comment.
 #[derive(Reactive, Reflect, SmartClone, documented::Documented)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "bevy", derive(Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Event, Message))]
 pub struct DbReceiveEvent {
     pub peer_id: Id,
     pub db_record_id: Id,
@@ -412,7 +412,7 @@ pub struct DbReceiveEvent {
 
 /// This is a test comment.
 #[derive(Reactive, Reflect, SmartClone, Serialize, Deserialize)]
-#[cfg_attr(feature = "bevy", derive(Event, Message))]
+#[cfg_attr(feature = "bevy_base", derive(Event, Message))]
 //#[reflect(from_reflect = false)]
 //#[derive(ragent::prelude::Task)]
 #[derive(documented::Documented)]
