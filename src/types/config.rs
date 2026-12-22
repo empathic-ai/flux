@@ -10,6 +10,7 @@ pub struct FluxConfig {
     host_name: String,
     server_port: Option<String>,
     is_localhost: bool,
+    client_api_url: Option<String>,
 }
 
 impl FluxConfig {
@@ -18,7 +19,16 @@ impl FluxConfig {
             host_name,
             server_port,
             is_localhost,
+            client_api_url: None,
         }
+    }
+
+    /// Sends client API requests to `url` instead of the configured API
+    /// host, e.g. the page's own origin while developing locally, so the
+    /// session cookie stays same-site.
+    pub fn with_client_api_url(mut self, url: Option<String>) -> Self {
+        self.client_api_url = url;
+        self
     }
 
     pub fn get_hostname(&self) -> String {
@@ -42,7 +52,9 @@ impl FluxConfig {
     }
 
     pub fn get_client_api_url(&self) -> String {
-        if self.is_localhost {
+        if let Some(url) = &self.client_api_url {
+            url.clone()
+        } else if self.is_localhost {
             self.get_localhost_api_url()
         } else {
             self.get_api_url()
