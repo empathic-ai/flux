@@ -811,6 +811,13 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         self.insert((ImageRect { image, ..default() },))
     }
 
+    /// An icon from the project's set ([`crate::icons`]), `size` px square,
+    /// tinted to `color` (legacy PNG overrides keep their own colours).
+    fn icon_image(&mut self, icon: crate::icons::Icon, style: crate::icons::IconStyle, size: f32, color: Color) -> &mut Self {
+        let tint = icon.tintable().then_some(color);
+        self.insert((ImageRect { image: icon.path(style), tint, ..default() },)).fixed_size(size)
+    }
+
     /// Build children once, when this control and all its ancestors are visible.
     /// Keep visibility bindings and root state outside this closure.
     fn lazy_children<F>(&mut self, f: F) -> &mut Self

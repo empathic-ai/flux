@@ -306,6 +306,10 @@ pub struct ImageRect {
     pub is_nine_slice: bool,
     pub border_image_slice: Vec4,
     pub border_image_width: Vec4,
+    /// Draw the image as a one-colour mask in this colour (for icons), in
+    /// place of its own colours and `brightness`.
+    #[serde(default)]
+    pub tint: Option<Color>,
 }
 
 impl Default for ImageRect {
@@ -320,6 +324,7 @@ impl Default for ImageRect {
             is_nine_slice: false,
             border_image_slice: Vec4::ZERO,
             border_image_width: Vec4::ZERO,
+            tint: None,
         }
     }
 }

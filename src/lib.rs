@@ -37,6 +37,9 @@ pub mod builder;
 #[cfg(feature = "bevy_std")]
 pub mod elements;
 
+/// The project's icon set (MingCute) and per-icon overrides.
+pub mod icons;
+
 #[cfg(feature = "bevy_base")]
 pub mod constants;
 #[cfg(feature = "bevy_base")]
@@ -80,6 +83,7 @@ pub mod prelude {
     pub use crate::constants::*;
     #[cfg(feature = "bevy_std")]
     pub use crate::elements::*;
+    pub use crate::icons::{Icon, IconStyle};
     #[cfg(feature = "bevy_base")]
     pub use crate::functions::*;
     #[cfg(feature = "bevy_reflect")]
