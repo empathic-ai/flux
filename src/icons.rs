@@ -323,6 +323,11 @@ impl Icon {
     pub fn all() -> impl Iterator<Item = Icon> { ICONS.iter().map(|entry| entry.0) }
 }
 
+/// Whether `path` is one of the set's one-colour SVGs (or a custom one).
+pub fn is_set_file(path: &str) -> bool {
+    path.ends_with(".svg") && ["filled/", "regular/", "custom/"].iter().any(|folder| path.contains(&format!("assets/icons/{folder}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -357,5 +362,11 @@ mod tests {
             }
             if let Some(file) = icon.legacy_file() { assert!(assets.join(file).is_file(), "{file}"); }
         }
+    }
+
+    #[test]
+    fn only_set_svgs_count_as_one_colour() {
+        for icon in Icon::all().filter(|icon| icon.tintable()) { assert!(is_set_file(&icon.path(IconStyle::Filled))); }
+        for path in ["assets/icons/User.png", "assets/images/photo.svg", "assets/icons/Loader.gif"] { assert!(!is_set_file(path), "{path}"); }
     }
 }

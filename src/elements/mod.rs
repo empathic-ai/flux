@@ -312,6 +312,18 @@ pub struct ImageRect {
     pub tint: Option<Color>,
 }
 
+impl ImageRect {
+    /// The colour to draw a one-colour icon in: `tint`, or for an SVG from
+    /// the icon set ([`crate::icons`]) without one, white dimmed by
+    /// `brightness`, as the old white PNG glyphs were. None for pictures.
+    pub fn icon_tint(&self) -> Option<Color> {
+        self.tint.or_else(|| crate::icons::is_set_file(&self.image).then(|| {
+            let level = self.brightness.clamp(0.0, 1.0);
+            Color::srgb(level, level, level)
+        }))
+    }
+}
+
 impl Default for ImageRect {
     fn default() -> Self {
         ImageRect {
