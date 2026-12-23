@@ -93,6 +93,37 @@ pub struct Route {
     pub name: String,
 }
 
+/// A list whose [`ReorderItem`] children can be dragged into another order,
+/// or moved with the arrow keys. The renderer moves the row and its place in
+/// [`Children`], then triggers [`Reordered`] on the list; the app saves the
+/// new order and doesn't need to rebuild the list. Drawn by the DOM renderer
+/// so far. Rows are stacked top to bottom.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub struct ReorderList;
+
+/// A movable row of a [`ReorderList`].
+#[derive(Component, Debug, Default, Clone)]
+pub struct ReorderItem {
+    /// The row's name for screen readers.
+    pub label: String,
+}
+
+/// The part of a [`ReorderItem`] that drags it by touch. With a mouse the
+/// whole row drags; on a touch screen the rest of the row still scrolls.
+#[derive(Component, Debug, Default, Clone, Copy)]
+pub struct ReorderHandle;
+
+/// Triggered on a [`ReorderList`] after a person moved one of its rows.
+#[derive(EntityEvent, Debug, Clone)]
+pub struct Reordered {
+    /// The list.
+    pub entity: Entity,
+    pub item: Entity,
+    /// Positions among the list's rows.
+    pub from: usize,
+    pub to: usize,
+}
+
 /// Triggered on a routed view when it is shown.
 #[derive(EntityEvent)]
 pub struct ShowView {
@@ -287,6 +318,11 @@ pub struct Shadow {}
 pub struct StyleClass {
     pub names: String,
 }
+
+/// What a picture or an icon-only button is, in words, for people using a
+/// screen reader (the DOM renderer sets `aria-label`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Component)]
+pub struct AltText(pub String);
 
 /// Renders a transparent element with an opaque CSS box shadow surrounding it.
 /// The DOM renderer uses this to create a single composited cutout window.

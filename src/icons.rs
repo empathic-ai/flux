@@ -51,6 +51,7 @@ pub enum Icon {
     Expand,
     OpenOutside,
     Refresh,
+    Undo,
     Filter,
     Apps,
     Sidebar,
@@ -176,6 +177,8 @@ const ICONS: &[(Icon, &str, &str, Option<&str>)] = &[
     (Expand, "expand", "down", None),
     (OpenOutside, "open-outside", "external-link", None),
     (Refresh, "refresh", "refresh-1", None),
+    // Drawn for this set, on the same grid.
+    (Undo, "undo", "", None),
     (Filter, "filter", "filter-2", None),
     (Apps, "apps", "grid", Some("Tabs.png")),
     (Sidebar, "sidebar", "sidebar-left", None),
