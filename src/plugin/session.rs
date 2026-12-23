@@ -103,22 +103,12 @@ async fn get_peer_id(_: String) -> anyhow::Result<Id> {
 
 #[cfg(feature = "client")]
 pub async fn is_session(api_url: String) -> reqwest::Result<String> {
-    let client = reqwest::Client::new();
-    let mut request = client.post(format!("{api_url}/session"));
-    #[cfg(target_arch = "wasm32")]
-    {
-        request = request.fetch_credentials_include();
-    }
-    request.send().await?.error_for_status()?.text().await
+    common::requests::with_browser_session(common::requests::client().post(format!("{api_url}/session")))
+        .send().await?.error_for_status()?.text().await
 }
 
 #[cfg(feature = "client")]
 pub async fn register(api_url: String) -> reqwest::Result<String> {
-    let client = reqwest::Client::new();
-    let mut request = client.post(format!("{api_url}/register"));
-    #[cfg(target_arch = "wasm32")]
-    {
-        request = request.fetch_credentials_include();
-    }
-    request.send().await?.error_for_status()?.text().await
+    common::requests::with_browser_session(common::requests::client().post(format!("{api_url}/register")))
+        .send().await?.error_for_status()?.text().await
 }
