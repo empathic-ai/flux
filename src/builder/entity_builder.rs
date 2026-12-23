@@ -1292,7 +1292,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
 
             parent
                 .child()
-                .dark_image_button("assets/icons/".to_string() + "Search.png");
+                .dark_image_button(crate::icons::Icon::Search.path(crate::icons::IconStyle::Filled));
             let entity = parent
                 .child()
                 .insert((
@@ -1383,7 +1383,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
             .with_children(|parent| {
                 parent
                     .child()
-                    .image("assets/icons/Plus.png".to_string())
+                    .image(crate::icons::Icon::New.path(crate::icons::IconStyle::Filled))
                     .expand();
             })
     }
@@ -1407,7 +1407,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
                                 ..default()
                             },
                             ImageRect {
-                                image: "assets/icons/Plus.png".to_string(),
+                                image: crate::icons::Icon::New.path(crate::icons::IconStyle::Filled),
                                 ..default()
                             },
                         ));
