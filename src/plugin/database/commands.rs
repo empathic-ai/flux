@@ -735,7 +735,7 @@ async fn try_get_record<T, O, S, SM>(
 }
 
 #[cfg(feature = "surrealdb")]
-async fn query_records<T, V>(
+pub(super) async fn query_records<T, V>(
     db: Arc<Surreal<Any>>,
     statement: String,
     variables: V,

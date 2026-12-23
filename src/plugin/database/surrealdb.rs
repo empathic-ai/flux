@@ -288,6 +288,16 @@ impl Database {
         get_record::<T>(&self.connection, id).await
     }
 
+    /// Run one statement that returns whole records of `T`, outside a Bevy world.
+    /// Bind values as variables. Never format untrusted text into the statement.
+    pub async fn query_records<T, V>(&self, statement: impl Into<String>, variables: V) -> anyhow::Result<Vec<(Id, T)>>
+    where
+        T: Serialize + serde::de::DeserializeOwned + Send + 'static,
+        V: surrealdb::method::IntoVariables + Send + 'static,
+    {
+        super::commands::query_records(self.connection.clone(), statement.into(), variables).await
+    }
+
     pub async fn get_records<T: FluxRecord>(&self) -> anyhow::Result<Vec<(Id, T)>> {
         get_records::<T>(self.connection.clone()).await
     }
