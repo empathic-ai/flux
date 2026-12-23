@@ -319,6 +319,11 @@ pub struct StyleClass {
     pub names: String,
 }
 
+/// What a picture or an icon-only button is, in words, for people using a
+/// screen reader (the DOM renderer sets `aria-label`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Component)]
+pub struct AltText(pub String);
+
 /// Renders a transparent element with an opaque CSS box shadow surrounding it.
 /// The DOM renderer uses this to create a single composited cutout window.
 #[derive(Component, Debug, Default)]
