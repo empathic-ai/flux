@@ -786,7 +786,8 @@ pub fn process_form_on_submit(
     }
 
     for ev in ev_reader.read() {
-        commands.entity(ev.0).insert(Submitted {});
+        // Whoever read the event first may have taken the field away.
+        if let Ok(mut field) = commands.get_entity(ev.0) { field.try_insert(Submitted {}); }
     }
     /*
     for ev in ev_reader.iter() {
