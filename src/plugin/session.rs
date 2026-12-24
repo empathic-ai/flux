@@ -8,11 +8,30 @@ pub struct Session {
     multiplexer: Multiplexer,
     channel: Channel,
     component_requests: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<(Id, String, Entity)>>>,
+    record_requests: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<Id>>>,
 }
 
 impl Session {
     pub(crate) fn request_record_component(&self, id: Id, component_type: String, entity: Entity) {
         if self.component_requests.lock().unwrap().insert((id, component_type.clone(), entity)) {
+            self.send_ev(Id::nil(), TrackRecordComponentEvent { entity_id: id, component_type });
+        }
+    }
+
+    pub(crate) fn request_record(&self, id: Id) {
+        self.record_requests.lock().unwrap().insert(id);
+        self.send_ev(Id::nil(), TrackRecordEvent { entity_id: id });
+    }
+
+    /// Ask the server again for every record asked for so far. Call it when a
+    /// lost connection is back: changes made meanwhile were never sent.
+    pub fn request_records_again(&self) {
+        for id in self.record_requests.lock().unwrap().iter() {
+            self.send_ev(Id::nil(), TrackRecordEvent { entity_id: *id });
+        }
+        // Several entities may have asked for the same.
+        let components: std::collections::HashSet<(Id, String)> = self.component_requests.lock().unwrap().iter().map(|(id, name, _)| (*id, name.clone())).collect();
+        for (id, component_type) in components {
             self.send_ev(Id::nil(), TrackRecordComponentEvent { entity_id: id, component_type });
         }
     }
@@ -23,6 +42,7 @@ impl Session {
             multiplexer: multiplexer.clone(),
             channel: multiplexer.get_channel(peer_id),
             component_requests: Default::default(),
+            record_requests: Default::default(),
         }
     }
 

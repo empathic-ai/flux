@@ -48,7 +48,7 @@ impl FluxCommands<'_, '_> {
 pub fn load_record(id: Id, db_config: &mut ResMut<DBConfig>, commands: &mut Commands) -> Entity {
     let (entity, created) = ensure_record_entity(id, db_config, commands);
     if created {
-        commands.send_network_event(Id::nil(), TrackRecordEvent { entity_id: id });
+        commands.queue(move |world: &mut World| world.resource::<Session>().request_record(id));
     }
     entity
 }
