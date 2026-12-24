@@ -97,7 +97,8 @@ pub struct Route {
 /// or moved with the arrow keys. The renderer moves the row and its place in
 /// [`Children`], then triggers [`Reordered`] on the list; the app saves the
 /// new order and doesn't need to rebuild the list. Drawn by the DOM renderer
-/// so far. Rows are stacked top to bottom.
+/// so far. The items are stacked top to bottom, or stand side by side in a
+/// horizontal list (an `HList`), which scrolls along near its ends.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub struct ReorderList;
 
@@ -109,7 +110,8 @@ pub struct ReorderItem {
 }
 
 /// The part of a [`ReorderItem`] that drags it by touch. With a mouse the
-/// whole row drags; on a touch screen the rest of the row still scrolls.
+/// whole row drags; on a touch screen the rest of the row still scrolls. An
+/// item without a handle is dragged once a finger has rested on it.
 #[derive(Component, Debug, Default, Clone, Copy)]
 pub struct ReorderHandle;
 
