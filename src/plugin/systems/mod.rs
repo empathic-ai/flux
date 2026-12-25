@@ -361,18 +361,19 @@ pub fn process_reactive_lists(
     lists: Query<(Entity, &ReactiveListView, Option<&Children>), Changed<ReactiveListView>>,
     mut rows: Query<(&mut ReactiveView, Option<&ReactiveListKey>)>,
 ) {
-    use bevy_reflect::list::List;
     for (entity, list, children) in &lists {
         // A deserialized/unconfigured view has no renderer yet.
         let Some(render) = list.create_entity_func.as_ref() else { continue };
+        // In its own scope: `List` would also take over `get` and `iter` of the vectors below.
+        let items: Vec<&dyn PartialReflect> = { use bevy_reflect::list::List; list.value.iter().collect() };
         let mut old: Vec<Option<Entity>> = children.into_iter().flatten().map(|child| Some(*child)).collect();
-        let mut order = Vec::with_capacity(list.value.len());
+        let mut order = Vec::with_capacity(items.len());
         let mut added = Vec::new();
         // Rows usually stand where they stood, so look there first.
         let mut next = 0;
-        for item in list.value.iter() {
+        for item in items {
             let key = list.key.as_ref().and_then(|key| key(item)).map(ReactiveListKey);
-            let mut is_row = |row: Option<Entity>| row.is_some_and(|row| rows.get(row).is_ok_and(|(view, row_key)| match key {
+            let is_row = |row: Option<Entity>| row.is_some_and(|row| rows.get(row).is_ok_and(|(view, row_key)| match key {
                 Some(key) => row_key == Some(&key),
                 None => row_key.is_none() && item.reflect_partial_eq(view.value.as_ref()) == Some(true),
             }));
