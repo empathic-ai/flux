@@ -64,8 +64,10 @@ fn a_calculation_rests_until_something_it_uses_changes() {
     graph.bind(double, at(target, "number")).unwrap();
     graph.install(app.world_mut(), target).unwrap();
     let number = |app: &App| app.world().get::<Model>(target).unwrap().number;
-    app.update();
+    // Once to calculate, and once more to see that what it wrote stands.
+    for _ in 0..2 { app.update(); }
     let first = runs.load(Ordering::Relaxed);
+    assert!(first <= 2);
     for _ in 0..10 { app.update(); }
     assert_eq!((number(&app), runs.load(Ordering::Relaxed)), (4, first));
     app.world_mut().get_mut::<Model>(source).unwrap().number = 5;
