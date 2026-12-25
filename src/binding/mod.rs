@@ -19,9 +19,9 @@ pub mod path_walker;
 pub use path_walker::*;
 pub mod graph;
 pub use graph::*;
-#[cfg(all(feature = "bevy_std", feature = "bevy_ui"))]
+#[cfg(feature = "bevy_std")]
 pub mod fields;
-#[cfg(all(feature = "bevy_std", feature = "bevy_ui"))]
+#[cfg(feature = "bevy_std")]
 pub use fields::*;
 
 #[doc(hidden)]
