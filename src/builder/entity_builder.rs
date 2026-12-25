@@ -384,13 +384,17 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         K: std::hash::Hash,
         S: EntitySys<SM>,
     {
-        self.bind_list_from(source, create_entity_system)
-            .upsert(move |list: &mut ReactiveListView| list.key = Some(std::sync::Arc::new(move |item| {
-                use std::hash::{Hash, Hasher};
-                let mut hasher = std::hash::DefaultHasher::new();
-                key(&T::from_reflect(item)?).hash(&mut hasher);
-                Some(hasher.finish())
-            })))
+        let key: ListKey = std::sync::Arc::new(move |item| {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::hash::DefaultHasher::new();
+            key(&T::from_reflect(item)?).hash(&mut hasher);
+            Some(hasher.finish())
+        });
+        self.bind_list_from(source, create_entity_system);
+        self.get_commands().queue(move |mut list: EntityWorldMut| {
+            if let Some(mut list) = list.get_mut::<ReactiveListView>() { list.key = Some(key); }
+        });
+        self
     }
 
     fn on_change<T, S, SM, Marker>(

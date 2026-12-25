@@ -361,6 +361,7 @@ pub fn process_reactive_lists(
     lists: Query<(Entity, &ReactiveListView, Option<&Children>), Changed<ReactiveListView>>,
     mut rows: Query<(&mut ReactiveView, Option<&ReactiveListKey>)>,
 ) {
+    use bevy_reflect::list::List;
     for (entity, list, children) in &lists {
         // A deserialized/unconfigured view has no renderer yet.
         let Some(render) = list.create_entity_func.as_ref() else { continue };

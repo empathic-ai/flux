@@ -5,7 +5,8 @@ use bevy::ecs::system::RunSystemOnce;
 use super::cost::{Line, Lines, Shown, line, lists};
 
 fn draw(In(row): In<Entity>, mut commands: Commands) {
-    commands.entity(row).insert(Shown::default()).builder()
+    commands.entity(row).insert(Shown::default());
+    commands.entity(row).builder()
         .bind_from(path!(row, ReactiveView.value as Line.words), component_path!(Shown.words));
 }
 

@@ -215,8 +215,6 @@ pub struct BindingGraph {
     nodes: Vec<Node>,
     sinks: Vec<Sink>,
     links: Vec<TwoWayLink>,
-    /// Path versions after the last complete evaluation of a pure graph.
-    settled: Option<Vec<(u64, u64)>>,
 }
 
 impl Default for BindingGraph {
@@ -232,7 +230,6 @@ impl BindingGraph {
             nodes: Vec::new(),
             sinks: Vec::new(),
             links: Vec::new(),
-            settled: None,
         }
     }
 
@@ -364,7 +361,6 @@ impl BindingGraph {
         );
         self.nodes[index].name = format!("source {path:?}");
         self.nodes[index].source_path = path;
-        self.settled = None;
         for sink in &mut self.sinks {
             if sink.input == index {
                 sink.baseline = None;
@@ -560,7 +556,9 @@ impl BindingGraph {
                 owner,
                 graph: self,
                 error: None,
+                rest: None,
             });
+        world.resource_mut::<BindingGraphs>().changed = true;
         Ok(())
     }
 
@@ -599,13 +597,6 @@ impl BindingGraph {
                 return Ok(());
             }
         }
-        // Pure computations have nothing to do until a path they read, or a
-        // destination they maintain, changed.
-        let pure = self.links.is_empty() && self.nodes.iter().all(|node| node.pure);
-        if pure && self.settled.is_some() && self.settled == Some(self.stamp(world, reads)?) {
-            return Ok(());
-        }
-        self.settled = None;
         let mut values: Vec<Snapshot> = Vec::with_capacity(self.nodes.len());
         let mut versions = Vec::with_capacity(self.nodes.len());
         for node in &mut self.nodes {
@@ -684,18 +675,7 @@ impl BindingGraph {
             }
             result?;
         }
-        if pure {
-            self.settled = Some(self.stamp(world, reads)?);
-        }
         Ok(())
-    }
-
-    /// The versions of all paths this graph reads and writes.
-    fn stamp(&self, world: &World, reads: &mut PathReads) -> Result<Vec<(u64, u64)>> {
-        self.nodes.iter().filter_map(|node| node.source_path.as_ref())
-            .chain(self.sinks.iter().map(|sink| &sink.target_path))
-            .map(|path| reads.read(path, world).map(|read| (read.version, read.route_version)))
-            .collect()
     }
 }
 
@@ -853,12 +833,15 @@ struct OwnedGraph {
     owner: Entity,
     graph: BindingGraph,
     error: Option<String>,
+    rest: Option<runtime::Rest>,
 }
 
 #[derive(Resource, Default)]
 pub struct BindingGraphs {
     graphs: Vec<OwnedGraph>,
     runtime: Option<PathReads>,
+    /// Graphs came, went or got other paths since the last evaluation.
+    changed: bool,
 }
 
 impl BindingGraphs {
@@ -874,6 +857,8 @@ impl BindingGraphs {
             .iter_mut()
             .find(|owned| owned.graph.id == node.graph)
             .ok_or_else(|| anyhow!("Binding graph is not installed"))?;
+        owned.rest = None;
+        self.changed = true;
         owned.graph.set_source(node, path)
     }
 
@@ -884,6 +869,7 @@ impl BindingGraphs {
     }
     pub fn remove_owner(&mut self, owner: Entity) {
         self.graphs.retain(|graph| graph.owner != owner);
+        self.changed = true;
     }
 }
 

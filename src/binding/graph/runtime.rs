@@ -1,6 +1,6 @@
 //! Shared graph snapshots and one bounded scheduler.
 use super::*;
-use bevy::ecs::{change_detection::Tick, system::SystemState};
+use bevy::ecs::{change_detection::Tick, component::ComponentId, system::SystemState};
 use crate::types::CloneValue;
 use std::{
     cell::RefCell,
@@ -43,7 +43,25 @@ pub(super) struct CachedPath {
     mappings: Vec<(Id, Option<Entity>)>,
     component_demands: Vec<(Id, String)>,
     dirty: bool,
-    used: u64,
+}
+
+/// All that a graph looked at, when it last had nothing left to do. Until one
+/// of these is different, it isn't evaluated.
+pub(super) struct Rest {
+    components: Vec<(Entity, ComponentId, Option<(Tick, Tick)>)>,
+    mappings: Vec<(Id, Option<Entity>)>,
+}
+
+fn component_ticks(world: &World, entity: Entity, component: ComponentId) -> Option<(Tick, Tick)> {
+    let ticks = world.get_entity(entity).ok()?.get_change_ticks_by_id(component)?;
+    Some((ticks.added, ticks.changed))
+}
+
+impl Rest {
+    fn lasts(&self, world: &World, db: &DBConfig) -> bool {
+        self.components.iter().all(|(entity, component, ticks)| component_ticks(world, *entity, *component) == *ticks)
+            && self.mappings.iter().all(|(id, entity)| db.get_entity(id) == *entity)
+    }
 }
 
 struct TrackingResolver<'a, 'w, 's> {
@@ -53,6 +71,8 @@ struct TrackingResolver<'a, 'w, 's> {
     mappings: RefCell<Vec<(Id, Option<Entity>)>>,
     component_demands: RefCell<Vec<(Id, String)>>,
     generations: &'a HashMap<Key, u64>,
+    /// Components by the name that paths have for them.
+    types: RefCell<&'a mut HashMap<String, std::any::TypeId>>,
 }
 
 impl TrackingResolver<'_, '_, '_> {
@@ -85,7 +105,11 @@ impl EntityResolver for TrackingResolver<'_, '_, '_> {
             .1
             .iter()
             .find(|value| value.reflect_short_type_path() == component)
-            .map(|value| (None, value.clone_value()))
+            .map(|value| {
+                let mut types = self.types.borrow_mut();
+                if !types.contains_key(component) { types.insert(component.to_owned(), value.as_any().type_id()); }
+                (None, value.clone_value())
+            })
     }
     fn resolve_id(&self, id: &Id) -> Option<Entity> {
         let entity = self.db.get_entity(id);
@@ -105,7 +129,7 @@ pub(super) struct PathReads {
     state: ReadState,
     paths: HashMap<PathKey, CachedPath>,
     generations: HashMap<Key, u64>,
-    frame: u64,
+    types: HashMap<String, std::any::TypeId>,
     revision: u64,
     #[cfg(test)]
     pub walks: usize,
@@ -117,7 +141,7 @@ impl PathReads {
             state: SystemState::new(world),
             paths: HashMap::new(),
             generations: HashMap::new(),
-            frame: 0,
+            types: HashMap::new(),
             revision: 0,
             #[cfg(test)]
             walks: 0,
@@ -137,6 +161,7 @@ impl PathReads {
             mappings: Default::default(),
             component_demands: Default::default(),
             generations: &self.generations,
+            types: RefCell::new(&mut self.types),
         };
         let valid = self.paths.get(path).is_some_and(|cached| {
             !cached.dirty
@@ -151,9 +176,18 @@ impl PathReads {
                     .all(|(id, entity)| db.get_entity(id) == *entity)
         });
         if !valid {
-            let value: Snapshot = match resolver.get_reactive(path.entity, &path.component) {
-                Some((_, root)) => walk(root, &path.parsed, &resolver)?.map(Arc::from),
-                None => None,
+            let walked = match resolver.get_reactive(path.entity, &path.component) {
+                Some((_, root)) => walk(root, &path.parsed, &resolver),
+                None => Ok(None),
+            };
+            let value: Snapshot = match walked {
+                Ok(value) => value.map(Arc::from),
+                Err(error) => {
+                    drop(resolver);
+                    // What comes after an error is new, whatever it is.
+                    self.paths.remove(path);
+                    return Err(error.into());
+                }
             };
             let dependencies = resolver.dependencies.into_inner();
             let mappings = resolver.mappings.into_inner();
@@ -185,7 +219,6 @@ impl PathReads {
                     mappings,
                     component_demands,
                     dirty: false,
-                    used: self.frame,
                 },
             );
             #[cfg(test)]
@@ -193,9 +226,24 @@ impl PathReads {
                 self.walks += 1;
             }
         }
-        let cached = self.paths.get_mut(path).unwrap();
-        cached.used = self.frame;
-        Ok(cached)
+        Ok(&self.paths[path])
+    }
+
+    /// What a graph that has just been evaluated waits for, if all it depends
+    /// on are paths.
+    fn rest(&self, graph: &BindingGraph, world: &World) -> Option<Rest> {
+        if !graph.can_rest() { return None; }
+        let mut rest = Rest { components: Vec::new(), mappings: Vec::new() };
+        for path in graph.paths() {
+            let cached = self.paths.get(path).filter(|cached| !cached.dirty)?;
+            for dependency in &cached.dependencies {
+                let component = world.components().get_id(*self.types.get(&dependency.key.1)?)?;
+                if rest.components.iter().any(|(entity, other, _)| (*entity, *other) == (dependency.key.0, component)) { continue; }
+                rest.components.push((dependency.key.0, component, component_ticks(world, dependency.key.0, component)));
+            }
+            rest.mappings.extend(cached.mappings.iter().cloned());
+        }
+        Some(rest)
     }
 
     pub fn invalidate(&mut self, dependencies: &[Dependency]) {
@@ -238,16 +286,33 @@ impl BindingGraph {
                 .iter()
                 .all(|sink| sink.policy == BindingWritePolicy::OnSourceChange)
     }
+
+    /// Whether nothing but its paths decides what it does.
+    fn can_rest(&self) -> bool { self.links.is_empty() && self.nodes.iter().all(|node| node.pure) }
+
+    /// The paths it reads and those it writes.
+    fn paths(&self) -> impl Iterator<Item = &BindingPath> {
+        self.nodes.iter().filter_map(|node| node.source_path.as_ref()).chain(self.sinks.iter().map(|sink| &sink.target_path))
+    }
 }
 
-fn note_dependents(dependents: &mut HashMap<Key, HashSet<usize>>, index: usize, graph: &BindingGraph, reads: &PathReads) {
-    for path in graph.nodes.iter().filter_map(|node| node.source_path.as_ref()) {
-        for key in reads.dependencies(path) {
-            dependents.entry(key).or_default().insert(index);
+/// Which graphs read a component, and which write to it.
+#[derive(Default)]
+struct Dependents { readers: HashMap<Key, HashSet<usize>>, writers: HashMap<Key, HashSet<usize>> }
+
+impl Dependents {
+    fn note(&mut self, index: usize, graph: &BindingGraph, reads: &PathReads) {
+        for path in graph.nodes.iter().filter_map(|node| node.source_path.as_ref()) {
+            for key in reads.dependencies(path) { self.readers.entry(key).or_default().insert(index); }
+        }
+        for sink in &graph.sinks {
+            for key in reads.dependencies(&sink.target_path) { self.writers.entry(key).or_default().insert(index); }
         }
     }
 }
 
+/// Evaluates the graphs that have something to do. All others only have the
+/// change ticks of what they depend on compared.
 pub fn evaluate_binding_graphs(world: &mut World) {
     world.init_resource::<BindingGraphs>();
     if world.resource::<BindingGraphs>().runtime.is_none() {
@@ -255,20 +320,27 @@ pub fn evaluate_binding_graphs(world: &mut World) {
         world.resource_mut::<BindingGraphs>().runtime = Some(reads);
     }
     world.resource_scope(|world, mut graphs: Mut<BindingGraphs>| {
-        graphs
-            .graphs
-            .retain(|graph| world.get_entity(graph.owner).is_ok());
-        let mut reads = graphs.runtime.take().unwrap();
-        reads.frame = reads.frame.wrapping_add(1);
         let count = graphs.graphs.len();
-        // Which graphs read what. Only needed once something is written.
-        let mut dependents: Option<HashMap<Key, HashSet<usize>>> = None;
+        graphs.graphs.retain(|graph| world.get_entity(graph.owner).is_ok());
+        let changed_graphs = std::mem::take(&mut graphs.changed) || graphs.graphs.len() != count;
+        let mut reads = graphs.runtime.take().unwrap();
+        let count = graphs.graphs.len();
+        // Most of the time, this is all there is to do.
+        if let Some(db) = world.get_resource::<DBConfig>() {
+            for owned in &mut graphs.graphs {
+                if owned.rest.as_ref().is_some_and(|rest| !rest.lasts(world, db)) { owned.rest = None; }
+            }
+        }
+        // Which graphs use what. Only needed once something is written.
+        let mut dependents: Option<Dependents> = None;
         // Settle direct deliveries before ECS computations consume their inputs.
-        let mut queue: VecDeque<usize> = (0..count)
+        let awake = |index: &usize| graphs.graphs[*index].rest.is_none();
+        let mut queue: VecDeque<usize> = (0..count).filter(awake)
             .filter(|&index| graphs.graphs[index].graph.change_driven())
-            .chain((0..count).filter(|&index| !graphs.graphs[index].graph.change_driven()))
+            .chain((0..count).filter(awake).filter(|&index| !graphs.graphs[index].graph.change_driven()))
             .collect();
-        let mut queued = vec![true; count];
+        let mut queued = vec![false; count];
+        for &index in &queue { queued[index] = true; }
         let mut ran = vec![false; count];
         // Give each graph its own share: one cycle must not starve unrelated work.
         let limit = (1024 / count.max(1)).max(64);
@@ -300,32 +372,38 @@ pub fn evaluate_binding_graphs(world: &mut World) {
                     tracing::warn!(owner = ?owned.owner, %error, "Binding graph failed");
                 }
             }
+            // After a write, it looks once more next time.
+            owned.rest = if error.is_none() && changed.is_empty() { reads.rest(&owned.graph, world) } else { None };
             owned.error = error;
             match &mut dependents {
-                Some(dependents) => note_dependents(dependents, index, &owned.graph, &reads),
+                Some(dependents) => dependents.note(index, &owned.graph, &reads),
                 None if changed.is_empty() => continue,
                 None => {
-                    let all = dependents.insert(HashMap::new());
-                    for (index, owned) in graphs.graphs.iter().enumerate() {
-                        note_dependents(all, index, &owned.graph, &reads);
-                    }
+                    let all = dependents.insert(Dependents::default());
+                    for (index, owned) in graphs.graphs.iter().enumerate() { all.note(index, &owned.graph, &reads); }
                 }
             }
             let Some(dependents) = &dependents else { continue };
             for key in changed {
-                if let Some(indices) = dependents.get(&key) {
-                    for &dependent in indices {
-                        if !queued[dependent] && graphs.graphs[dependent].graph.change_driven() {
-                            queued[dependent] = true;
-                            queue.push_front(dependent);
-                        }
+                // Two writes can share a tick, so ticks alone don't wake these.
+                for &other in dependents.writers.get(&key).into_iter().flatten() { graphs.graphs[other].rest = None; }
+                for &dependent in dependents.readers.get(&key).into_iter().flatten() {
+                    graphs.graphs[dependent].rest = None;
+                    if queued[dependent] { continue; }
+                    if graphs.graphs[dependent].graph.change_driven() {
+                        queued[dependent] = true;
+                        queue.push_front(dependent);
+                    } else if !ran[dependent] {
+                        queued[dependent] = true;
+                        queue.push_back(dependent);
                     }
                 }
             }
         }
-        let paths = reads.paths.len();
-        reads.paths.retain(|_, cached| cached.used == reads.frame);
-        let forgotten = reads.paths.len() != paths;
+        if changed_graphs {
+            let used: HashSet<&BindingPath> = graphs.graphs.iter().flat_map(|owned| owned.graph.paths()).collect();
+            reads.paths.retain(|path, _| used.contains(path));
+        }
         #[cfg(feature = "client")]
         if world.contains_resource::<crate::prelude::Session>() {
             let missing: HashSet<(Id, String)> = reads.paths.values()
@@ -341,7 +419,7 @@ pub fn evaluate_binding_graphs(world: &mut World) {
                 state.apply(world);
             }
         }
-        if forgotten || reads.generations.len() > 4 * reads.paths.len() {
+        if changed_graphs || reads.generations.len() > 4 * reads.paths.len() {
             let live = reads.dependency_keys();
             reads.generations.retain(|key, _| live.contains(key));
         }
