@@ -74,6 +74,8 @@ pub enum Icon {
     Show,
     Hide,
     Locked,
+    /// Anyone, anywhere.
+    Globe,
     Star,
     Welcome,
     SignInKey,
@@ -208,6 +210,7 @@ const ICONS: &[(Icon, &str, &str, Option<&str>)] = &[
     (Show, "show", "eye-2", None),
     (Hide, "hide", "eye-close", None),
     (Locked, "locked", "lock", None),
+    (Globe, "globe", "globe", None),
     (Star, "star", "star", None),
     (Welcome, "welcome", "sparkles", None),
     (SignInKey, "sign-in-key", "key-2", None),
