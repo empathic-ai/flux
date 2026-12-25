@@ -64,6 +64,11 @@ impl Field<bool> {
 }
 
 /// `!&screen.is_leaving`
+/// True while it is false.
+impl std::ops::Not for BindingExpr<bool> {
+    type Output = BindingExpr<bool>;
+    fn not(self) -> Self::Output { process((self,), |is_so: bool| Ok(!is_so)) }
+}
 impl std::ops::Not for &Field<bool> {
     type Output = BindingExpr<bool>;
     fn not(self) -> BindingExpr<bool> { process((self,), |is_so: bool| Ok(!is_so)) }
