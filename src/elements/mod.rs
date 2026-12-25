@@ -323,7 +323,7 @@ pub struct StyleClass {
 
 /// What a picture or an icon-only button is, in words, for people using a
 /// screen reader (the DOM renderer sets `aria-label`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Component, Reflect)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Component, Reflect, Reactive)]
 #[reflect(Component)]
 pub struct AltText(pub String);
 
