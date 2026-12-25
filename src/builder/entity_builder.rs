@@ -425,7 +425,12 @@ pub trait BaseBuilder<'a>: Builder<'a> {
     fn while_any<T: Reflect + FromReflect + Clone + PartialEq>(&mut self, list: impl IntoBindingExpr<Value = Vec<T>>) -> &mut Self
     where Vec<T>: Reflect + FromReflect + PartialEq
     {
-        self.is_visible(false).bind_from(process((list,), |list: Vec<T>| Ok(!list.is_empty())), component_path!(Control.is_visible))
+        self.shown_while(process((list,), |list: Vec<T>| Ok(!list.is_empty())))
+    }
+
+    /// Shown while something is so.
+    fn shown_while(&mut self, is_so: impl IntoBindingExpr<Value = bool>) -> &mut Self {
+        self.is_visible(false).bind_from(is_so, component_path!(Control.is_visible))
     }
 
     fn on_change<T, S, SM, Marker>(
