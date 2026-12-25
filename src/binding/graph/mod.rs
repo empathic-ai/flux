@@ -190,6 +190,8 @@ struct Node {
     name: String,
     inputs: Vec<usize>,
     system: Option<Reader>,
+    /// Its value depends on nothing but its inputs (`map`, `process`).
+    pure: bool,
 }
 struct Sink {
     target_path: BindingPath,
@@ -213,6 +215,8 @@ pub struct BindingGraph {
     nodes: Vec<Node>,
     sinks: Vec<Sink>,
     links: Vec<TwoWayLink>,
+    /// Path versions after the last complete evaluation of a pure graph.
+    settled: Option<Vec<(u64, u64)>>,
 }
 
 impl Default for BindingGraph {
@@ -228,6 +232,7 @@ impl BindingGraph {
             nodes: Vec::new(),
             sinks: Vec::new(),
             links: Vec::new(),
+            settled: None,
         }
     }
 
@@ -262,6 +267,7 @@ impl BindingGraph {
             name,
             inputs,
             system: Some(system),
+            pure: false,
         });
         Ok(node)
     }
@@ -307,6 +313,7 @@ impl BindingGraph {
             source_path: Some(path),
             inputs: Vec::new(),
             system: None,
+            pure: true,
         });
         Ok(node)
     }
@@ -326,6 +333,7 @@ impl BindingGraph {
             system: None,
             inputs: Vec::new(),
             name: "pending source".into(),
+            pure: true,
         });
         node
     }
@@ -356,6 +364,7 @@ impl BindingGraph {
         );
         self.nodes[index].name = format!("source {path:?}");
         self.nodes[index].source_path = path;
+        self.settled = None;
         for sink in &mut self.sinks {
             if sink.input == index {
                 sink.baseline = None;
@@ -365,15 +374,19 @@ impl BindingGraph {
     }
 
     /// Pure value operation. The closure can handle missing inputs explicitly.
+    /// It runs again only when an input or a destination changed, so it must not
+    /// read a clock, a counter or anything else outside its inputs.
     pub fn map(
         &mut self,
         name: impl Into<String>,
         inputs: &[BindingNode],
         map: impl Fn(BindingInputs) -> Result<BindingValue> + Send + Sync + 'static,
     ) -> Result<BindingNode> {
-        self.system(name, inputs, move |In(inputs): In<BindingInputs>| {
+        let node = self.system(name, inputs, move |In(inputs): In<BindingInputs>| {
             map(inputs)
-        })
+        })?;
+        self.nodes[node.index].pure = true;
+        Ok(node)
     }
 
     /// Typed single-input adapter; conversion failures are graph diagnostics.
@@ -586,6 +599,13 @@ impl BindingGraph {
                 return Ok(());
             }
         }
+        // Pure computations have nothing to do until a path they read, or a
+        // destination they maintain, changed.
+        let pure = self.links.is_empty() && self.nodes.iter().all(|node| node.pure);
+        if pure && self.settled.is_some() && self.settled == Some(self.stamp(world, reads)?) {
+            return Ok(());
+        }
+        self.settled = None;
         let mut values: Vec<Snapshot> = Vec::with_capacity(self.nodes.len());
         let mut versions = Vec::with_capacity(self.nodes.len());
         for node in &mut self.nodes {
@@ -664,7 +684,18 @@ impl BindingGraph {
             }
             result?;
         }
+        if pure {
+            self.settled = Some(self.stamp(world, reads)?);
+        }
         Ok(())
+    }
+
+    /// The versions of all paths this graph reads and writes.
+    fn stamp(&self, world: &World, reads: &mut PathReads) -> Result<Vec<(u64, u64)>> {
+        self.nodes.iter().filter_map(|node| node.source_path.as_ref())
+            .chain(self.sinks.iter().map(|sink| &sink.target_path))
+            .map(|path| reads.read(path, world).map(|read| (read.version, read.route_version)))
+            .collect()
     }
 }
 

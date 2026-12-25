@@ -358,89 +358,45 @@ impl<'w, 's> CommandBuilder<'w, 's> {
 #[cfg(feature = "bevy_std")]
 pub fn process_reactive_lists(
     mut commands: Commands,
-    reactive_lists: Query<(Entity, Ref<ReactiveListView>)>,
+    lists: Query<(Entity, &ReactiveListView, Option<&Children>), Changed<ReactiveListView>>,
+    mut rows: Query<(&mut ReactiveView, Option<&ReactiveListKey>)>,
 ) {
-    use bevy::ecs::system::command;
-    use bevy_reflect::list::List;
-
-    for (entity, list) in reactive_lists {
-        if list.is_added() || list.is_changed() {
-            let list_type = if let Some(type_info) = list.value.get_represented_type_info() {
-                type_info.type_path_table().short_path()
-            } else {
-                use bevy_reflect::list::DynamicList;
-
-                DynamicList::short_type_path()
-            };
-
-            debug!(
-                "List of type {} changed! List length: {}",
-                list_type,
-                list.value.len()
-            );
-
-            commands.entity(entity).despawn_related::<Children>();
-
-            for item in list.value.iter() {
-
-                let element_type = item.reflect_short_type_path().to_owned();
-                let item_value = item.clone_value();
-
-                let child = commands
-                    .spawn(ReactiveView {
-                        value: Dynamic::new(item),
-                    })
-                    .id();
-
-                commands.entity(entity).add_child(child);
-
-                list.create_entity_func
-                    .as_ref()
-                    .unwrap()
-                    .call(&mut commands, child);
-
-                let system_id = commands.register_system(move |world: &mut World| {
-                    use bevy::ecs::system::SystemState;
-                    use nameof::{name_of, name_of_type};
-                    use std::collections::HashSet;
-
-                    let mut system_state: SystemState<(Res<DBConfig>, ReactivesQuery)> =
-                        SystemState::new(world);
-                    let (db_config, mut reactives) = system_state.get_mut(world).expect("system parameters were not available");
-
-                    // List-item application doesn't feed back into the caller's changed_reactives--processed during next update_bindings() call
-                    let mut scratch_changed = HashSet::new();
-
-                    let result = apply_value_at_target_path(
-                        &mut reactives,
-                        &db_config,
-                        child,
-                        name_of_type!(ReactiveView).to_string(),
-                        Some(name_of!(value in ReactiveView).to_string()),
-                        item_value.clone_value(),
-                        &mut scratch_changed,
-                    );
-
-                    system_state.apply(world);
-
-                    result.map_err(|err| {
-                        info!(
-                            "Failed to apply list element of type: {}. {}",
-                            element_type, err
-                        );
-
-                        anyhow!(
-                            "Failed to apply list element of type: {}. {}",
-                            element_type,
-                            err
-                        )
-                    })
-                });
-
-                commands.queue(command::run_system(system_id));
-                commands.unregister_system(system_id);
+    for (entity, list, children) in &lists {
+        // A deserialized/unconfigured view has no renderer yet.
+        let Some(render) = list.create_entity_func.as_ref() else { continue };
+        let mut old: Vec<Option<Entity>> = children.into_iter().flatten().map(|child| Some(*child)).collect();
+        let mut order = Vec::with_capacity(list.value.len());
+        let mut added = Vec::new();
+        // Rows usually stand where they stood, so look there first.
+        let mut next = 0;
+        for item in list.value.iter() {
+            let key = list.key.as_ref().and_then(|key| key(item)).map(ReactiveListKey);
+            let mut is_row = |row: Option<Entity>| row.is_some_and(|row| rows.get(row).is_ok_and(|(view, row_key)| match key {
+                Some(key) => row_key == Some(&key),
+                None => row_key.is_none() && item.reflect_partial_eq(view.value.as_ref()) == Some(true),
+            }));
+            let found = if old.get(next).is_some_and(|row| is_row(*row)) { Some(next) } else { old.iter().position(|row| is_row(*row)) };
+            if let Some(row) = found.and_then(|at| { next = at + 1; old[at].take() }) {
+                if key.is_some() && let Ok((mut view, _)) = rows.get_mut(row) && item.reflect_partial_eq(view.value.as_ref()) != Some(true) {
+                    view.value = Dynamic::new(item);
+                }
+                order.push(row);
+                continue;
             }
+            let mut row = commands.spawn(ReactiveView { value: Dynamic::new(item) });
+            if let Some(key) = key { row.insert(key); }
+            added.push(row.id());
+            order.push(row.id());
         }
+        for gone in old.into_iter().flatten() { commands.entity(gone).despawn(); }
+        commands.entity(entity).add_children(&added);
+        for row in added { render.call(&mut commands, row); }
+        commands.queue(move |world: &mut World| {
+            let Some(mut children) = world.get_mut::<Children>(entity) else { return };
+            if children.iter().eq(order.iter().copied()) { return; }
+            let places: std::collections::HashMap<Entity, usize> = order.iter().enumerate().map(|(at, row)| (*row, at)).collect();
+            children.sort_by_key(|child| places.get(child).copied().unwrap_or(usize::MAX));
+        });
     }
 }
 

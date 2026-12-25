@@ -240,6 +240,14 @@ impl BindingGraph {
     }
 }
 
+fn note_dependents(dependents: &mut HashMap<Key, HashSet<usize>>, index: usize, graph: &BindingGraph, reads: &PathReads) {
+    for path in graph.nodes.iter().filter_map(|node| node.source_path.as_ref()) {
+        for key in reads.dependencies(path) {
+            dependents.entry(key).or_default().insert(index);
+        }
+    }
+}
+
 pub fn evaluate_binding_graphs(world: &mut World) {
     world.init_resource::<BindingGraphs>();
     if world.resource::<BindingGraphs>().runtime.is_none() {
@@ -253,7 +261,8 @@ pub fn evaluate_binding_graphs(world: &mut World) {
         let mut reads = graphs.runtime.take().unwrap();
         reads.frame = reads.frame.wrapping_add(1);
         let count = graphs.graphs.len();
-        let mut dependents: HashMap<Key, HashSet<usize>> = HashMap::new();
+        // Which graphs read what. Only needed once something is written.
+        let mut dependents: Option<HashMap<Key, HashSet<usize>>> = None;
         // Settle direct deliveries before ECS computations consume their inputs.
         let mut queue: VecDeque<usize> = (0..count)
             .filter(|&index| graphs.graphs[index].graph.change_driven())
@@ -264,15 +273,6 @@ pub fn evaluate_binding_graphs(world: &mut World) {
         // Give each graph its own share: one cycle must not starve unrelated work.
         let limit = (1024 / count.max(1)).max(64);
         let mut visits = vec![0_usize; count];
-        for (index, owned) in graphs.graphs.iter().enumerate() {
-            for node in &owned.graph.nodes {
-                if let Some(path) = &node.source_path {
-                    for key in reads.dependencies(path) {
-                        dependents.entry(key).or_default().insert(index);
-                    }
-                }
-            }
-        }
         while let Some(index) = queue.pop_front() {
             queued[index] = false;
             if visits[index] == limit {
@@ -301,13 +301,17 @@ pub fn evaluate_binding_graphs(world: &mut World) {
                 }
             }
             owned.error = error;
-            for node in &owned.graph.nodes {
-                if let Some(path) = &node.source_path {
-                    for key in reads.dependencies(path) {
-                        dependents.entry(key).or_default().insert(index);
+            match &mut dependents {
+                Some(dependents) => note_dependents(dependents, index, &owned.graph, &reads),
+                None if changed.is_empty() => continue,
+                None => {
+                    let all = dependents.insert(HashMap::new());
+                    for (index, owned) in graphs.graphs.iter().enumerate() {
+                        note_dependents(all, index, &owned.graph, &reads);
                     }
                 }
             }
+            let Some(dependents) = &dependents else { continue };
             for key in changed {
                 if let Some(indices) = dependents.get(&key) {
                     for &dependent in indices {
@@ -319,7 +323,9 @@ pub fn evaluate_binding_graphs(world: &mut World) {
                 }
             }
         }
+        let paths = reads.paths.len();
         reads.paths.retain(|_, cached| cached.used == reads.frame);
+        let forgotten = reads.paths.len() != paths;
         #[cfg(feature = "client")]
         if world.contains_resource::<crate::prelude::Session>() {
             let missing: HashSet<(Id, String)> = reads.paths.values()
@@ -335,8 +341,10 @@ pub fn evaluate_binding_graphs(world: &mut World) {
                 state.apply(world);
             }
         }
-        let live = reads.dependency_keys();
-        reads.generations.retain(|key, _| live.contains(key));
+        if forgotten || reads.generations.len() > 4 * reads.paths.len() {
+            let live = reads.dependency_keys();
+            reads.generations.retain(|key, _| live.contains(key));
+        }
         graphs.runtime = Some(reads);
     });
 }

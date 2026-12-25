@@ -1,8 +1,10 @@
 use super::*;
 use bevy_trait_query::RegisterExt;
 #[cfg(feature = "bevy_std")]
+mod cost;
 mod expressions;
 #[cfg(feature = "bevy_std")]
+mod lists;
 mod maps;
 mod processing;
 #[cfg(feature = "bevy_std")]

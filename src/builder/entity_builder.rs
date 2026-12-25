@@ -370,6 +370,29 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         self
     }
 
+    /// Like `bind_list_from`, for items that change. `key` says which item is
+    /// which: its row stays, and `ReactiveView.value` gets the new value, so
+    /// bind what the row shows to that.
+    fn bind_keyed_list_from<T, K, S, SM>(
+        &mut self,
+        source: impl IntoBindingExpr<Value = Vec<T>>,
+        key: impl Fn(&T) -> K + Send + Sync + 'static,
+        create_entity_system: S,
+    ) -> &mut Self
+    where
+        T: FromReflect,
+        K: std::hash::Hash,
+        S: EntitySys<SM>,
+    {
+        self.bind_list_from(source, create_entity_system)
+            .upsert(move |list: &mut ReactiveListView| list.key = Some(std::sync::Arc::new(move |item| {
+                use std::hash::{Hash, Hasher};
+                let mut hasher = std::hash::DefaultHasher::new();
+                key(&T::from_reflect(item)?).hash(&mut hasher);
+                Some(hasher.finish())
+            })))
+    }
+
     fn on_change<T, S, SM, Marker>(
         &mut self,
         source: impl IntoComponentBindingPath<Value = T>,
@@ -414,6 +437,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         self.insert(ReactiveListView {
             value: Vec::<()>::new().to_dynamic_list().expect(REFLECT_CLONE_FAILED),
             create_entity_func: Some(create_entity_func),
+            key: None,
         });
         self.get_commands().commands().bind_graph(owner, graph);
         Ok(self)
@@ -614,6 +638,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         self.insert(ReactiveListView {
             value: Vec::<()>::new().to_dynamic_list().expect(REFLECT_CLONE_FAILED),
             create_entity_func: Some(create_entity_func),
+            key: None,
         });
         self.get_commands().commands().bind_graph(owner, graph);
         Ok(self)
@@ -653,6 +678,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         self.insert(ReactiveListView {
             value: Vec::<()>::new().to_dynamic_list().expect(REFLECT_CLONE_FAILED),
             create_entity_func: Some(create_entity_func),
+            key: None,
         });
 
         self.bind_from(source, component_path!(ReactiveListView.value))
