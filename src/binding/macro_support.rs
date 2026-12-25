@@ -1,5 +1,6 @@
 //! Implementation support for flux-derive's checked paths.
 use crate::prelude::Id;
+pub use bevy::prelude::Entity;
 use bevy::{prelude::Component, reflect::TypePath};
 
 pub fn component_name<T: Component + TypePath>() -> &'static str {

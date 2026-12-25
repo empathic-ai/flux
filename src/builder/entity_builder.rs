@@ -397,6 +397,37 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         self
     }
 
+    /// A row for each item of a list, drawn once: what it binds of the item
+    /// stays up to date, and it moves with the item.
+    ///
+    /// ```ignore
+    /// parent.child().v_list().rows(path!(page, ChatList.chats), |row, chat| {
+    ///     row.label(..).bind_from(chat.title, component_path!(TextLabel.text));
+    /// });
+    /// ```
+    fn rows<T>(
+        &mut self,
+        source: impl IntoBindingExpr<Value = Vec<T>>,
+        draw: impl Fn(&mut EntityBuilder, T::Live) + Send + Sync + 'static,
+    ) -> &mut Self
+    where
+        T: Fields + FromReflect,
+    {
+        self.bind_keyed_list_from(source, T::key, move |In(row): In<Entity>, items: Query<&ReactiveView>, mut commands: Commands| -> Result<()> {
+            let item = T::from_reflect(items.get(row)?.value.as_ref()).ok_or_else(|| anyhow::anyhow!("The item of a row isn't what the list says"))?;
+            let live = item.live(row)?;
+            draw(commands.entity(row).builder().insert(Control::default()), live);
+            Ok(())
+        })
+    }
+
+    /// Shown while a list has something in it.
+    fn while_any<T: Reflect + FromReflect + Clone + PartialEq>(&mut self, list: impl IntoBindingExpr<Value = Vec<T>>) -> &mut Self
+    where Vec<T>: Reflect + FromReflect + PartialEq
+    {
+        self.is_visible(false).bind_from(process(list, |list: Vec<T>| Ok(!list.is_empty())), component_path!(Control.is_visible))
+    }
+
     fn on_change<T, S, SM, Marker>(
         &mut self,
         source: impl IntoComponentBindingPath<Value = T>,
