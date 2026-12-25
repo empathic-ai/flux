@@ -411,21 +411,48 @@ pub trait BaseBuilder<'a>: Builder<'a> {
         draw: impl Fn(&mut EntityBuilder, T::Live) + Send + Sync + 'static,
     ) -> &mut Self
     where
-        T: Fields + FromReflect,
+        T: Keyed + FromReflect,
     {
         self.bind_keyed_list_from(source, T::key, move |In(row): In<Entity>, items: Query<&ReactiveView>, mut commands: Commands| -> Result<()> {
             let item = T::from_reflect(items.get(row)?.value.as_ref()).ok_or_else(|| anyhow::anyhow!("The item of a row isn't what the list says"))?;
-            let live = item.live(row)?;
+            let live = item.live(&FieldsAt::row(row))?;
             draw(commands.entity(row).builder().insert(Control::default()), live);
             Ok(())
         })
     }
 
-    /// Shown while a list has something in it.
-    fn while_any<T: Reflect + FromReflect + Clone + PartialEq>(&mut self, list: impl IntoBindingExpr<Value = Vec<T>>) -> &mut Self
-    where Vec<T>: Reflect + FromReflect + PartialEq
-    {
-        self.is_visible(false).bind_from(process((list,), |list: Vec<T>| Ok(!list.is_empty())), component_path!(Control.is_visible))
+    /// Keep what a screen shows on this entity, and draw it from there. Its
+    /// fields can be bound by name; to change what is shown, change the
+    /// component.
+    ///
+    /// ```ignore
+    /// parent.child().v_list().shows(ChatList::of(&state), |parent, list| {
+    ///     parent.child().v_list().while_any(&list.chats).rows(&list.chats, |row, chat| { .. });
+    /// });
+    /// ```
+    fn shows<T: Component + Reflect + bevy::reflect::TypePath + Fields>(&mut self, shown: T, draw: impl FnOnce(&mut ChildSpawnerCommands<'_>, T::Live)) -> &mut Self {
+        match shown.live(&FieldsAt::component::<T>(self.id())) {
+            Ok(live) => self.insert(shown).with_children(|parent| draw(parent, live)),
+            Err(error) => {
+                self.get_commands().commands().queue(move |_: &mut World| -> bevy::prelude::Result { Err(error.into()) });
+                self
+            }
+        }
+    }
+
+    /// Shown while a list, or words, have something in them.
+    fn while_any<T: HasAny + FromReflect>(&mut self, of: impl IntoBindingExpr<Value = T>) -> &mut Self {
+        self.shown_while(process((of,), |of: T| Ok(of.has_any())))
+    }
+
+    /// Shown while a list, or words, have nothing in them.
+    fn while_none<T: HasAny + FromReflect>(&mut self, of: impl IntoBindingExpr<Value = T>) -> &mut Self {
+        self.shown_while(process((of,), |of: T| Ok(!of.has_any())))
+    }
+
+    /// Shown while something is so.
+    fn shown_while(&mut self, is_so: impl IntoBindingExpr<Value = bool>) -> &mut Self {
+        self.is_visible(false).bind_from(is_so, component_path!(Control.is_visible))
     }
 
     fn on_change<T, S, SM, Marker>(

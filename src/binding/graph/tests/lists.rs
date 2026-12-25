@@ -82,8 +82,8 @@ fn a_calculation_rests_until_something_it_uses_changes() {
 
 #[derive(Reflect, Clone, PartialEq, Debug, Default, Fields)]
 struct Chat { #[key] id: i32, title: String, note: String }
-#[derive(Component, Reflect, Clone)]
-struct Chats { all: Vec<Chat> }
+#[derive(Component, Reflect, Clone, Fields)]
+struct Chats { all: Vec<Chat>, title: String }
 impl Reactive for Chats {}
 
 #[test]
@@ -92,7 +92,7 @@ fn rows_say_what_they_show_by_field() {
     app.register_component_as::<dyn Reactive, Chats>();
     app.add_reactive::<TextLabel>().add_reactive::<Control>();
     let chat = |id, title: &str| Chat { id, title: title.into(), note: "hi".into() };
-    let page = app.world_mut().spawn(Chats { all: vec![] }).id();
+    let page = app.world_mut().spawn(Chats { all: vec![], title: String::new() }).id();
     let list = app.world_mut().spawn(Control::default()).id();
     app.world_mut().run_system_once(move |mut commands: Commands| {
         commands.entity(list).builder().while_any(path!(page, Chats.all)).rows(path!(page, Chats.all), |row, chat| {
@@ -113,5 +113,27 @@ fn rows_say_what_they_show_by_field() {
     assert_eq!((was[0].1.as_str(), was[1].1.as_str(), is_visible(&app)), ("Ana", "Ben", true));
     set(&mut app, vec![chat(2, "Benno"), chat(1, "Ana")]);
     assert_eq!(shown(&app), vec![(was[1].0, "Benno".to_string()), was[0].clone()]);
+    assert_ok(&app);
+}
+
+#[test]
+fn a_screen_is_drawn_from_the_fields_of_its_component() {
+    let mut app = lists();
+    app.register_component_as::<dyn Reactive, Chats>();
+    app.add_reactive::<TextLabel>().add_reactive::<Control>();
+    let page = app.world_mut().spawn(Control::default()).id();
+    app.world_mut().run_system_once(move |mut commands: Commands| {
+        commands.entity(page).builder().shows(Chats { all: vec![], title: "Chats".into() }, |parent, chats| {
+            (&chats.title).show(parent.child().insert((Control::default(), TextLabel::default())).while_any(&chats.title));
+            parent.child().insert(Control::default()).while_none(&chats.all);
+        });
+    }).unwrap();
+    for _ in 0..4 { app.update(); }
+    let parts: Vec<Entity> = app.world().get::<Children>(page).unwrap().iter().collect();
+    let shown = |app: &App| (app.world().get::<TextLabel>(parts[0]).unwrap().text.clone(), app.world().get::<Control>(parts[0]).unwrap().is_visible, app.world().get::<Control>(parts[1]).unwrap().is_visible);
+    assert_eq!(shown(&app), ("Chats".into(), true, true));
+    *app.world_mut().get_mut::<Chats>(page).unwrap() = Chats { all: vec![Chat::default()], title: String::new() };
+    for _ in 0..4 { app.update(); }
+    assert_eq!(shown(&app), (String::new(), false, false));
     assert_ok(&app);
 }
