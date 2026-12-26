@@ -23,7 +23,12 @@ pub(super) fn snapshot_equal(a: &Snapshot, b: &Snapshot) -> Option<bool> {
     match (a, b) {
         (None, None) => Some(true),
         (Some(a), Some(b)) if Arc::ptr_eq(a, b) => Some(true),
-        (Some(a), Some(b)) => a.as_ref().reflect_partial_eq(b.as_ref()),
+        (Some(a), Some(b)) => match a.as_ref().reflect_partial_eq(b.as_ref()) {
+            // A type's own comparison, such as a color's, only knows its type,
+            // not a dynamic copy of the same value.
+            Some(false) => a.as_ref().clone_value().reflect_partial_eq(b.as_ref().clone_value().as_ref()),
+            equal => equal,
+        },
         _ => Some(false),
     }
 }

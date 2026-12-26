@@ -10,6 +10,8 @@ mod processing;
 #[cfg(feature = "bevy_std")]
 mod ticks;
 mod unified;
+#[cfg(feature = "bevy_std")]
+mod writes;
 
 #[derive(Component, Reflect, Clone, PartialEq)]
 #[reflect(PartialEq)]
