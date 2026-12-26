@@ -11,6 +11,7 @@ mod dom {
     /// Fill color consumed by the DOM renderer, transparent by default.
     #[derive(Component, Copy, Clone, Debug, PartialEq, Reflect, Serialize, Deserialize)]
     #[reflect(Component, Default, Debug, PartialEq, Clone, Serialize, Deserialize)]
+    #[component(summary_tick)]
     pub struct BackgroundColor(pub Color);
 
     impl BackgroundColor {

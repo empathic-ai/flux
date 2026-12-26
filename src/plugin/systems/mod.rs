@@ -194,6 +194,9 @@ pub fn change_detection() {}
 pub fn base_change_detection() {}
 
 #[cfg(not(target_arch = "wasm32"))]
+pub fn rare_change_detection() {}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn remove_detection() {}
 
 #[cfg(not(target_arch = "wasm32"))]

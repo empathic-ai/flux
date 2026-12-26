@@ -52,6 +52,7 @@ pub struct NativeInteraction {}
 #[derive(Debug, Clone, Serialize, Deserialize, Component, Reflect, Reactive)]
 #[cfg_attr(feature = "bevy_ui", require(Node))]
 #[cfg_attr(not(feature = "bevy_ui"), require(Transform, BackgroundColor))]
+#[component(summary_tick)]
 pub struct Control {
     pub name: String,
     pub Type: String,
@@ -206,6 +207,7 @@ impl Control {
 pub struct Container {}
 
 #[derive(Component, Debug)]
+#[component(summary_tick)]
 pub struct VList {
     pub spacing: f32,
     /// Sets whether flex items are forced onto one line or can wrap onto multiple lines.
@@ -226,6 +228,7 @@ impl Default for VList {
 }
 
 #[derive(Component, Debug, Default)]
+#[component(summary_tick)]
 pub struct GridList {
     pub spacing: u32,
 }
@@ -250,6 +253,7 @@ pub enum InputType {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Component, Reflect, Reactive)]
+#[component(summary_tick)]
 pub struct InputField {
     /// Prevent user input; programmatic source refreshes remain allowed.
     #[serde(default)]
@@ -291,6 +295,7 @@ impl Default for InputField {
 }
 
 #[derive(Component, Debug)]
+#[component(summary_tick)]
 pub struct HList {
     pub spacing: f32,
     pub wrapped: bool,
@@ -317,6 +322,7 @@ pub struct Shadow {}
 /// borders and transitions). Space-separated; other renderers ignore it.
 /// Reactive, so a binding can switch it (`component_path!(StyleClass.names)`).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq, Component, Reflect, Reactive)]
+#[component(summary_tick)]
 pub struct StyleClass {
     pub names: String,
 }
@@ -325,6 +331,7 @@ pub struct StyleClass {
 /// screen reader (the DOM renderer sets `aria-label`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Component, Reflect, Reactive)]
 #[reflect(Component)]
+#[component(summary_tick)]
 pub struct AltText(pub String);
 
 /// Renders a transparent element with an opaque CSS box shadow surrounding it.
@@ -335,6 +342,7 @@ pub struct CutoutOverlay {}
 #[derive(Debug, Clone, Serialize, Deserialize, Component, Reflect, Reactive)]
 #[cfg_attr(feature = "bevy_ui", require(Node))]
 #[cfg_attr(not(feature = "bevy_ui"), require(Transform, BackgroundColor))]
+#[component(summary_tick)]
 pub struct ImageRect {
     pub image: String,
     pub data: Vec<u8>,
@@ -390,6 +398,7 @@ pub struct HScroll {}
 pub struct IFrame {}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Component, Reflect, Reactive)]
+#[component(summary_tick)]
 pub struct TextLabel {
     pub text: String,
     pub font: String,
