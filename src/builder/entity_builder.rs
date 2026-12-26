@@ -430,7 +430,7 @@ pub trait BaseBuilder<'a>: Builder<'a> {
     ///     parent.child().v_list().while_any(&list.chats).rows(&list.chats, |row, chat| { .. });
     /// });
     /// ```
-    fn shows<T: Component + Reflect + bevy::reflect::TypePath + Fields>(&mut self, shown: T, draw: impl FnOnce(&mut ChildSpawnerCommands<'_>, T::Live)) -> &mut Self {
+    fn shows<T: Component + Reflect + bevy::reflect::TypePath + Reactive + Fields>(&mut self, shown: T, draw: impl FnOnce(&mut ChildSpawnerCommands<'_>, T::Live)) -> &mut Self {
         match shown.live(&FieldsAt::component::<T>(self.id())) {
             Ok(live) => self.insert(shown).with_children(|parent| draw(parent, live)),
             Err(error) => {

@@ -246,6 +246,12 @@ impl PathReads {
         Some(rest)
     }
 
+    /// Whether the entity has the component a path starts at, but bindings can't see it.
+    /// Known in debug builds.
+    pub fn is_not_reactive(&self, path: &BindingPath, world: &World) -> bool {
+        if self.types.contains_key(&path.component) { return false; }
+        crate::binding::__macro_support::named(&path.component).is_some_and(|component| world.get_entity(path.entity).is_ok_and(|entity| entity.contains_type_id(component)))
+    }
     pub fn invalidate(&mut self, dependencies: &[Dependency]) {
         for dependency in dependencies {
             let generation = self.generations.entry(dependency.key.clone()).or_default();

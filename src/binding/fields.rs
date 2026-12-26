@@ -23,7 +23,7 @@ pub trait Keyed: Fields {
 pub struct FieldsAt { entity: Entity, component: &'static str, within: &'static str }
 
 impl FieldsAt {
-    pub(crate) fn component<T: Component + bevy::reflect::TypePath>(entity: Entity) -> Self {
+    pub(crate) fn component<T: Component + bevy::reflect::TypePath + crate::prelude::Reactive>(entity: Entity) -> Self {
         Self { entity, component: __macro_support::component_name::<T>(), within: "" }
     }
     pub(crate) fn row(row: Entity) -> Self { Self { within: "value.", ..Self::component::<ReactiveView>(row) } }

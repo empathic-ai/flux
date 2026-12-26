@@ -187,3 +187,29 @@ fn expressions_support_sixteen_inputs_and_zero_input_systems() {
     assert_eq!(app.world().get::<Model>(target).unwrap().number, 18);
     assert_ok(&app);
 }
+
+#[test]
+fn a_destination_that_was_not_added_is_an_error() {
+    #[derive(Component, Reflect, Reactive, Clone, Default)]
+    struct Plain { words: String }
+    let mut app = app();
+    let source = model(&mut app, 3, vec![]);
+    let target = model(&mut app, 0, vec![]);
+    let plain = app.world_mut().spawn_empty().id();
+    let mut graph = BindingGraph::new();
+    let words = graph.add(process((at(source, "number"),), |n: i32| Ok(n.to_string()))).unwrap();
+    let number = graph.source(at(source, "number")).unwrap();
+    graph.bind(words, path!(plain, Plain.words)).unwrap();
+    graph.bind(number, at(target, "number")).unwrap();
+    graph.install(app.world_mut(), target).unwrap();
+    app.update();
+    // It may still come.
+    assert_ok(&app);
+    app.world_mut().entity_mut(plain).insert(Plain::default());
+    app.world_mut().get_mut::<Model>(source).unwrap().number = 4;
+    app.update();
+    let error = app.world().resource::<BindingGraphs>().errors().next().unwrap().1.to_string();
+    assert!(error.contains("add_reactive::<Plain>()"), "{error}");
+    // What else the graph writes is still written.
+    assert_eq!(app.world().get::<Model>(target).unwrap().number, 4);
+}

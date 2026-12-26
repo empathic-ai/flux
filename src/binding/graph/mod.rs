@@ -631,6 +631,7 @@ impl BindingGraph {
             .iter_mut()
             .map(|link| link.plan(world))
             .collect::<Result<Vec<_>>>()?;
+        let mut unwritable = None;
         for sink in &mut self.sinks {
             let current = reads.read(&sink.target_path, world)?;
             let baseline = (versions[sink.input], current.route_version);
@@ -644,6 +645,7 @@ impl BindingGraph {
             }
             // Missing destinations are retried without consuming a source change.
             if current.value.is_none() {
+                if reads.is_not_reactive(&sink.target_path, world) { unwritable.get_or_insert_with(|| sink.target_path.component.clone()); }
                 sink.baseline = None;
                 continue;
             }
@@ -675,7 +677,10 @@ impl BindingGraph {
             }
             result?;
         }
-        Ok(())
+        match unwritable {
+            Some(component) => Err(anyhow!("Binding destination: {component} isn't reactive, so it never changes. Add it with `add_reactive::<{component}>()` before the app starts")),
+            None => Ok(()),
+        }
     }
 }
 

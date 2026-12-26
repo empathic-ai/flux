@@ -119,7 +119,7 @@ impl Default for OnShow {
 #[derive(Clone, Component)]
 pub struct Shown {}
 
-#[derive(Clone, Component, Default, Reflect)]
+#[derive(Clone, Component, Default, Reflect, Reactive)]
 pub struct SearchInput {
     pub results: Vec<String>,
 }

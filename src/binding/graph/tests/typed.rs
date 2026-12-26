@@ -4,7 +4,7 @@ use bevy::ecs::system::RunSystemOnce;
 
 #[test]
 fn macro_preserves_leaf_types_without_evaluating_projections() {
-    #[derive(Component, Reflect)]
+    #[derive(Component, Reflect, Reactive, Clone)]
     struct Nested {
         inner: Option<Model>,
         pair: (String, i32),

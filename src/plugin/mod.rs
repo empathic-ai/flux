@@ -86,6 +86,7 @@ impl Plugin for FluxPlugin {
             .add_reactive::<ImageTextButton>()
             .add_reactive::<ImageRect>()
             .add_reactive::<InputField>()
+            .add_reactive::<SearchInput>()
             .add_reactive::<TextLabel>();
 
         app.init_state::<DatabaseState>()
