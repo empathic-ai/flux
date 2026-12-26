@@ -86,6 +86,9 @@ pub trait IntoWords {
 impl IntoWords for &str {
     fn show(self, label: &mut EntityBuilder) { self.to_string().show(label) }
 }
+impl IntoWords for &String {
+    fn show(self, label: &mut EntityBuilder) { self.clone().show(label) }
+}
 impl IntoWords for String {
     fn show(self, label: &mut EntityBuilder) { label.upsert(move |label: &mut TextLabel| label.text = self); }
 }
