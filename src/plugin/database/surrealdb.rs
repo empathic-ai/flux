@@ -373,10 +373,11 @@ pub fn start(
         async_world
             .register_system(
                 move |mut commands: Commands, mut state: ResMut<NextState<DatabaseState>>| {
-                    commands.insert_resource(DBConfig {
-                        db: Arc::new(db.clone()),
-                        id_mappings: Default::default(),
-                        entity_mappings: Default::default(),
+                    let db = Arc::new(db.clone());
+                    commands.queue(move |world: &mut World| {
+                        let mut config = DBConfig { db, id_mappings: Default::default(), entity_mappings: Default::default() };
+                        config.take_in(world);
+                        world.insert_resource(config);
                     });
                     state.set(DatabaseState::Connected);
                     //info!("Set state to connected!");

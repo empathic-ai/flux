@@ -1239,7 +1239,8 @@ where
     system_state.apply(world);
 }
 
-fn spawn_record<T>(world: &mut World, id: Id, record: T)
+/// Says where the record is, and whether it wasn't here before.
+pub(super) fn spawn_record<T>(world: &mut World, id: Id, record: T) -> (Entity, bool)
 where
     T: Component<Mutability = Mutable> + Reflect + Typed + DeserializeOwned,
 {
@@ -1251,6 +1252,7 @@ where
             query.iter(world).find(|(_, db_record)| db_record.id == id).map(|(entity, _)| entity)
         });
 
+    let is_new = entity.is_none();
     let entity = if let Some(entity) = entity {
         world.entity_mut(entity).insert(record);
         entity
@@ -1260,6 +1262,7 @@ where
     if let Some(mut config) = world.get_resource_mut::<DBConfig>() {
         config.insert_entity(&id, entity);
     }
+    (entity, is_new)
 }
 
 /*

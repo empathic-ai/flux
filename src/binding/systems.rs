@@ -47,9 +47,11 @@ impl FluxCommands<'_, '_> {
 
 pub fn load_record(id: Id, db_config: &mut ResMut<DBConfig>, commands: &mut Commands) -> Entity {
     let (entity, created) = ensure_record_entity(id, db_config, commands);
-    if created {
-        commands.queue(move |world: &mut World| world.resource::<Session>().request_record(id));
-    }
+    commands.queue(move |world: &mut World| {
+        // One that came by itself is here in part, maybe.
+        let is_unasked = world.get_entity_mut(entity).is_ok_and(|mut entity| entity.take::<Unasked>().is_some());
+        if created || is_unasked { world.resource::<Session>().request_record(id); }
+    });
     entity
 }
 

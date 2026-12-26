@@ -57,6 +57,13 @@ pub struct DBConfig {
 }
 
 impl DBConfig {
+    /// Know the records that are here already: some come from the server
+    /// while the database is still being opened.
+    #[cfg(feature = "bevy_std")]
+    pub(crate) fn take_in(&mut self, world: &mut World) {
+        for (entity, record) in world.query::<(Entity, &DBRecord)>().iter(world) { self.insert_entity(&record.id, entity); }
+    }
+
     pub fn get_entity(&self, id: &Id) -> Option<Entity> {
         self.id_mappings.get(id).copied()
     }
@@ -647,6 +654,26 @@ fn run_if_network<T: FluxRecord>(
         && (!registrations.get::<T>().persistent || run_if_db(database, database_state))
 }
 
+/// A record that came before anybody here asked for it, such as the person's
+/// own at the start. Whoever asks for all of it later still has to.
+#[derive(Component)]
+pub(crate) struct Unasked;
+
+/// Put a component that the server sent on its record. Every component of a
+/// record goes to the same entity, which those who ask later find as well.
+#[cfg(feature = "bevy_std")]
+pub(crate) fn receive_record<T: FluxRecord>(world: &mut World, peer_id: Id, id: Id, record: T) {
+    // Someone asked for it in this very frame, and its entity is on its way:
+    // wait for that one, as they hold on to it.
+    let entities = world.entities();
+    if world.get_resource::<DBConfig>().and_then(|config| config.get_entity(&id)).is_some_and(|entity| entities.contains(entity) && !entities.contains_spawned(entity)) {
+        world.write_message(DbReceiveEvent { peer_id, db_record_id: id, component_type: T::short_type_path().into(), component: record.to_dynamic_struct().expect(REFLECT_CLONE_FAILED) });
+        return;
+    }
+    let (entity, is_new) = super::commands::spawn_record(world, id, record);
+    if is_new { world.entity_mut(entity).insert(Unasked); }
+}
+
 #[cfg(feature = "bevy_std")]
 fn handle_memory_record_events<T: FluxRecord>(
     mut commands: Commands, records: Query<(Entity, &DBRecord, Option<&T>)>,
@@ -663,15 +690,14 @@ fn handle_memory_record_events<T: FluxRecord>(
             }
         }
     }
-    let mut entities: HashMap<_, _> = records.iter().map(|(entity, identity, _)| (identity.id, entity)).collect();
     for event in received.read() {
         if event.component_type != T::short_type_path() { continue; }
         if !super::access::accepts_legacy_record_snapshot(event.peer_id) { continue; }
         if let Some(record) = T::from_dynamic(&event.component.to_dynamic_struct().expect(REFLECT_CLONE_FAILED)) {
             #[cfg(feature = "server")]
             if !policies.can_read_record(event.db_record_id, peers.principal(event.peer_id), &record) { continue; }
-            let entity = *entities.entry(event.db_record_id).or_insert_with(|| commands.spawn(DBRecord { id: event.db_record_id }).id());
-            commands.entity(entity).insert(record);
+            let (from, id) = (event.peer_id, event.db_record_id);
+            commands.queue(move |world: &mut World| receive_record(world, from, id, record));
         }
     }
 }
@@ -762,7 +788,8 @@ fn handle_db_events<T: FluxRecord>(
             continue;
         }
         if let Some(record) = T::from_dynamic(&ev.component.to_dynamic_struct().expect(REFLECT_CLONE_FAILED)) {
-            commands.upsert_record(ev.db_record_id, record, |_: InMut<T>| {});
+            let (from, id) = (ev.peer_id, ev.db_record_id);
+            commands.queue(move |world: &mut World| receive_record(world, from, id, record));
         }
     }
 }
@@ -905,5 +932,69 @@ fn replicate_owned_records<T: FluxRecord>(
                 },
             );
         }
+    }
+}
+
+#[cfg(all(test, feature = "bevy_std"))]
+mod arrival_tests {
+    use super::*;
+    use bevy::ecs::system::RunSystemOnce;
+
+    #[derive(Component, Reflect, Clone, Debug, Default, Serialize, Deserialize)]
+    struct Name { text: String }
+    impl Reactive for Name {}
+    #[derive(Component, Reflect, Clone, Debug, Default, Serialize, Deserialize)]
+    struct Friends { count: i32 }
+    impl Reactive for Friends {}
+
+    /// The server sends the person's own record by itself, often before the
+    /// app has asked for it.
+    #[test]
+    fn a_record_that_came_first_is_the_one_found_later() {
+        let (mut world, id) = (World::new(), Id::new());
+        world.insert_resource(Session::new(Id::new()));
+        // Before the database is open, too.
+        receive_record(&mut world, Id::nil(), id, Name { text: "Al".into() });
+        let mut config = DBConfig {
+            #[cfg(feature = "surrealdb")]
+            db: Arc::new(Surreal::init()),
+            id_mappings: Default::default(), entity_mappings: Default::default(),
+        };
+        config.take_in(&mut world);
+        world.insert_resource(config);
+        receive_record(&mut world, Id::nil(), id, Name { text: "Alex".into() });
+        let came = world.resource::<DBConfig>().get_entity(&id).unwrap();
+        assert!(world.get::<Unasked>(came).is_some());
+
+        let asked = world.run_system_once(move |mut commands: Commands, mut config: ResMut<DBConfig>| load_record(id, &mut config, &mut commands)).unwrap();
+        assert_eq!(asked, came);
+        // The rest of it was asked for.
+        assert!(world.get::<Unasked>(came).is_none());
+
+        receive_record(&mut world, Id::nil(), id, Friends { count: 1 });
+        assert_eq!(world.query::<&DBRecord>().iter(&world).count(), 1);
+        assert_eq!((world.get::<Name>(came).unwrap().text.as_str(), world.get::<Friends>(came).unwrap().count), ("Alex", 1));
+        assert!(world.get::<Unasked>(came).is_none());
+    }
+
+    /// Its entity is only reserved until the commands of that system run.
+    #[test]
+    fn a_record_waits_for_the_entity_that_was_just_asked_for() {
+        let (mut world, id) = (World::new(), Id::new());
+        world.init_resource::<Messages<DbReceiveEvent>>();
+        let reserved = world.entity_allocator().alloc();
+        let mut config = DBConfig {
+            #[cfg(feature = "surrealdb")]
+            db: Arc::new(Surreal::init()),
+            id_mappings: Default::default(), entity_mappings: Default::default(),
+        };
+        config.insert_entity(&id, reserved);
+        world.insert_resource(config);
+        receive_record(&mut world, Id::nil(), id, Friends { count: 1 });
+        assert_eq!((world.query::<&DBRecord>().iter(&world).count(), world.resource::<Messages<DbReceiveEvent>>().len()), (0, 1));
+
+        world.spawn_at(reserved, DBRecord { id }).unwrap();
+        receive_record(&mut world, Id::nil(), id, Friends { count: 1 });
+        assert_eq!((world.query::<&DBRecord>().iter(&world).count(), world.get::<Friends>(reserved).unwrap().count), (1, 1));
     }
 }
